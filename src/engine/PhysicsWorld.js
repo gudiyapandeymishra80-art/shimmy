@@ -501,7 +501,7 @@ export class PhysicsWorld {
     if (structure.explosive) {
       this.pendingExplosions.push({ origin: { x, y, z }, radius: structure.explosionRadius, force: structure.explosionForce, damage: structure.explosionDamage, delay: 0.12 + Math.random() * 0.16 });
     }
-    if (blastForce >= 65) if (blastForce >= 145) this._runStructuralBFS(structure, { x, y, z }, blastForce);
+    if (blastForce >= 65) if (blastForce >= 145) if (blastForce >= 145) this._runStructuralBFS(structure, { x, y, z }, blastForce);
     if (this.onStructureDestroyed) this.onStructureDestroyed(structure);
   }
 
