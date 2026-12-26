@@ -38,10 +38,12 @@ export class MapManager {
     this.vehicles = [];
     this.policeBars = [];
     this.bridgeZones = [];
-    this.oceanGeo = null;
+    this.oceanGeo = null; this._lampPoolTex = null; this._containerTexCache.clear();
     this.currentMapId = null;
     this._currentIsNight = false;
     this._idCounter = 0;
+    this._lampPoolTex = null;
+    this._containerTexCache = new Map();
     this._blinkTime = 0;
     this._sharedVehicleAssets = null;
     this._helipadTex = null;
@@ -169,6 +171,42 @@ export class MapManager {
     tex.wrapS = THREE.RepeatWrapping;
     tex.repeat.set(3, 1);
     this._hazardTex = tex;
+    return tex;
+  }
+
+  _getLampPoolTexture() {
+    if (this._lampPoolTex) return this._lampPoolTex;
+    const s = 128;
+    const c = document.createElement('canvas'); c.width = s; c.height = s;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(s / 2, s / 2, 2, s / 2, s / 2, s / 2);
+    g.addColorStop(0.0, 'rgba(255, 250, 220, 0.55)');
+    g.addColorStop(0.45, 'rgba(255, 230, 150, 0.18)');
+    g.addColorStop(1.0, 'rgba(255, 220, 120, 0.0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
+    const tex = this._trackTex(new THREE.CanvasTexture(c));
+    this._lampPoolTex = tex;
+    return tex;
+  }
+
+  _getContainerTexture(hexColor = '#0284c7') {
+    if (this._containerTexCache.has(hexColor)) return this._containerTexCache.get(hexColor);
+    const w = 256, h = 128;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = hexColor; ctx.fillRect(0, 0, w, h);
+    for (let x = 8; x < w - 8; x += 12) {
+      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x, 8, 4, h - 16);
+      ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(x + 4, 8, 2, h - 16);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.fillRect(0, 0, w, 9); ctx.fillRect(0, h - 9, w, 9);
+    ctx.fillRect(0, 0, 9, h); ctx.fillRect(w - 9, 0, 9, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(28, 34, 42, 12); ctx.fillRect(28, 52, 24, 6);
+    const tex = this._trackTex(new THREE.CanvasTexture(c));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this._containerTexCache.set(hexColor, tex);
     return tex;
   }
 
@@ -351,7 +389,7 @@ export class MapManager {
     const bulbGeo = this._trackGeo(new THREE.SphereGeometry(0.45, 8, 8));
     const bulbMat = this._trackMat(new THREE.MeshBasicMaterial({ color: colorHex }));
     const poolGeo = this._trackGeo(new THREE.CircleGeometry(6.2, 16)); poolGeo.rotateX(-Math.PI / 2);
-    const poolMat = this._trackMat(new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.14, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const poolMat = this._trackMat(new THREE.MeshBasicMaterial({ map: this._getLampPoolTexture(), color: colorHex, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
 
     for (let i = 0; i < coords.length; i++) {
       const [x, z] = coords[i];
@@ -370,11 +408,11 @@ export class MapManager {
     const curbMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.82 }));
     const stripeMat = this._trackMat(new THREE.MeshBasicMaterial({ color: stripeColor }));
 
-    const rH = this._trackGeo(new THREE.BoxGeometry(760, 0.08, 10));
-    const rV = this._trackGeo(new THREE.BoxGeometry(10, 0.08, 760));
-    const swH = this._trackGeo(new THREE.BoxGeometry(760, 0.05, 13.8));
-    const swV = this._trackGeo(new THREE.BoxGeometry(13.8, 0.05, 760));
-    const curbH = this._trackGeo(new THREE.BoxGeometry(760, 0.12, 0.45));
+    const rH = this._trackGeo(new THREE.BoxGeometry(1400, 0.08, 10));
+    const rV = this._trackGeo(new THREE.BoxGeometry(10, 0.08, 1400));
+    const swH = this._trackGeo(new THREE.BoxGeometry(1400, 0.05, 13.8));
+    const swV = this._trackGeo(new THREE.BoxGeometry(13.8, 0.05, 1400));
+    const curbH = this._trackGeo(new THREE.BoxGeometry(1400, 0.12, 0.45));
     const dashH = this._trackGeo(new THREE.BoxGeometry(4, 0.1, 0.35));
     const dashV = this._trackGeo(new THREE.BoxGeometry(0.35, 0.1, 4));
     const xwalkMat = this._trackMat(new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.78 }));
@@ -387,7 +425,7 @@ export class MapManager {
       this._addStatic(curbH, curbMat, 0, 0.08, p - 5.1);
       this._addStatic(rH, roadMat, 0, 0.05, p);
       this._addStatic(rV, roadMat, p, 0.05, 0);
-      for (let i = -110; i <= 110; i += 14) {
+      for (let i = -240; i <= 240; i += 14) {
         if (lines.some((ln) => Math.abs(i - ln) < 7)) continue;
         this._addStatic(dashH, stripeMat, i, 0.06, p);
         this._addStatic(dashV, stripeMat, p, 0.06, i);
@@ -623,6 +661,7 @@ export class MapManager {
       });
       deckIds.push(id);
     }
+    const decorGroup = new THREE.Group();
     const railMat = this._trackMat(new THREE.MeshBasicMaterial({ color: cableColor }));
     [-spanW * 0.5, spanW * 0.5].forEach((ox) => {
       const pylon = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(1.5, 11.5, 1.5)), mat);
@@ -630,7 +669,7 @@ export class MapManager {
       const pylon2 = pylon.clone(); pylon2.position.z = z + 4.6;
       const cap = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(1.7, 0.7, 10.6)), mat);
       cap.position.set(x + ox, deckY + 12.1, z);
-      this.mapGroup.add(pylon, pylon2, cap);
+      decorGroup.add(pylon, pylon2, cap);
     });
     const cable = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(spanW, 0.35, 0.35)), railMat);
     cable.position.set(x, deckY + 8.5, z - 4.6);
@@ -638,9 +677,10 @@ export class MapManager {
     const guard = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(spanW, 0.65, 0.35)), mat);
     guard.position.set(x, deckY + 1.85, z - 4.8);
     const guard2 = guard.clone(); guard2.position.z = z + 4.8;
-    this.mapGroup.add(cable, cable2, guard, guard2);
+    decorGroup.add(cable, cable2, guard, guard2);
+    this.mapGroup.add(decorGroup);
 
-    this.bridgeZones.push({ minX: x - spanW * 0.5, maxX: x + spanW * 0.5, minZ: z - 6.5, maxZ: z + 6.5, ids: [pierL, pierR, ...deckIds], dropped: false });
+    this.bridgeZones.push({ minX: x - spanW * 0.5, maxX: x + spanW * 0.5, minZ: z - 6.5, maxZ: z + 6.5, ids: [pierL, pierR, ...deckIds], decorGroup, dropped: false });
   }
 
   _buildTower(x, z, tiers, w, d, h, mats, corniceMat, isSpire, debrisColors, type = 'skyscraper') {
@@ -892,7 +932,7 @@ export class MapManager {
   }
 
   _buildDowntown(isNight) {
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(900, 900)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x162032, roughness: 0.92 })), 0, 0, 0, -Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(2200, 2200)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x162032, roughness: 0.92 })), 0, 0, 0, -Math.PI / 2);
     this._addRoadGrid(isNight, 0x1e293b, 0xfacc15);
 
     const podium = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.45 }));
@@ -919,42 +959,62 @@ export class MapManager {
   }
 
   _buildHarbor(isNight) {
-    this._addStatic(this._trackGeo(new THREE.BoxGeometry(900, 0.5, 420)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x3f4854, roughness: 0.9 })), 0, -0.25, 190);
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(900, 320)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0c4a6e, roughness: 0.25, metalness: 0.45 })), 0, -0.18, -120, -Math.PI / 2);
-    this._addRoadGrid(isNight, 0x2a3340, 0xf59e0b, [0, 16 * S]);
+    this._addStatic(this._trackGeo(new THREE.BoxGeometry(2200, 0.5, 1180)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x333c48, roughness: 0.92 })), 0, -0.25, 570);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(2200, 1100)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0b4a6e, roughness: 0.24, metalness: 0.45 })), 0, -0.18, -560, -Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.BoxGeometry(2200, 1.4, 2.5)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 })), 0, 0.1, -18);
+    this._addRoadGrid(isNight, 0x222b36, 0xf59e0b, [-32 * S, 0, 16 * S, 32 * S]);
 
     const steel = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, roughness: 0.38 }));
     this._addBridge(0, -16 * S, 28 * S, 8.5, steel, 0xf59e0b, 5);
 
+    const whMat = this._createFacadeMaterial('#3b4656', ['#fde68a', '#bae6fd'], isNight, 5, 2, '#f59e0b');
+    const podium = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.45, roughness: 0.5 }));
+    const officeMat = this._createFacadeMaterial('#2c3a4c', ['#fef08a', '#93c5fd', '#ffffff'], isNight, 4, 4);
+
+    [[-46 * S, 18 * S, 28, 13, 18], [-46 * S, 38 * S, 26, 12, 16], [46 * S, 18 * S, 28, 14, 18], [46 * S, 38 * S, 26, 12, 16], [0, 42 * S, 34, 13, 18]].forEach(([x, z, w, h, d]) => {
+      this._addBox({ prefix: 'wh', x, y: h * 0.5, z, w, h, d, material: whMat, cornice: true, corniceMat: steel, rooftop: true, type: 'warehouse', hp: 92, points: 240 });
+    });
+    this._buildTower(-16 * S, 42 * S, 4, 16, 14, 7.2, [officeMat], podium, true, [0x94a3b8, 0xf59e0b]);
+    this._buildTower(16 * S, 42 * S, 3, 15, 13, 7.0, [officeMat], podium, false, [0x94a3b8, 0x334155]);
+
     const tankMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.45, roughness: 0.3 }));
-    [[-24 * S, 8 * S], [-20 * S, 12 * S], [8 * S, 8 * S], [24 * S, 8 * S]].forEach(([x, z]) => {
+    [[-24 * S, 8 * S], [-18 * S, 14 * S], [8 * S, 8 * S], [24 * S, 8 * S], [24 * S, 22 * S], [-36 * S, 8 * S], [36 * S, 8 * S]].forEach(([x, z]) => {
       this._addCyl({ prefix: 'fuel', x, y: 5.5, z, r: 5.0, h: 11, material: tankMat, type: 'tank', hp: 48, explosive: true, points: 320 });
     });
 
     const craneMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.55, roughness: 0.35 }));
-    [-24 * S, 24 * S].forEach((cx) => {
-      const leg = this._addBox({ prefix: 'crn', x: cx - 5, y: 14, z: -24 * S, w: 2.5, h: 28, d: 2.5, material: craneMat, type: 'crane', hp: 75 });
-      this._addBox({ prefix: 'crn', x: cx + 5, y: 14, z: -24 * S, w: 2.5, h: 28, d: 2.5, material: craneMat, type: 'crane', hp: 75 });
-      this._addBox({ prefix: 'crnbm', x: cx, y: 29, z: -24 * S, w: 18, h: 2.8, d: 14, material: craneMat, type: 'crane', hp: 60, supportedBy: leg, points: 320 });
+    [-38 * S, -22 * S, 22 * S, 38 * S].forEach((cx) => {
+      const legL = this._addBox({ prefix: 'crn', x: cx - 5, y: 14, z: -20 * S, w: 2.2, h: 28, d: 2.2, material: craneMat, type: 'crane', hp: 75 });
+      this._addBox({ prefix: 'crn', x: cx + 5, y: 14, z: -20 * S, w: 2.2, h: 28, d: 2.2, material: craneMat, type: 'crane', hp: 75 });
+      this._addBox({ prefix: 'crnbm', x: cx, y: 29, z: -24 * S, w: 16, h: 2.2, d: 24, material: craneMat, type: 'crane', hp: 60, supportedBy: legL, points: 320 });
+      this._addBox({ prefix: 'crncab', x: cx, y: 25.5, z: -18 * S, w: 3.6, h: 3.0, d: 3.8, material: steel, type: 'crane', hp: 40, supportedBy: legL, points: 140 });
     });
 
-    const cMats = [0x0284c7, 0xea580c, 0x16a34a, 0xd97706].map((c) => this._trackMat(new THREE.MeshStandardMaterial({ color: c, roughness: 0.58 })));
-    [[-24 * S, -8 * S], [24 * S, -8 * S]].forEach(([x, z], si) => {
+    const cHexes = ['#0284c7', '#ea580c', '#16a34a', '#d97706', '#dc2626', '#475569'];
+    const cMats = cHexes.map((hex) => this._trackMat(new THREE.MeshStandardMaterial({ map: this._getContainerTexture(hex), roughness: 0.52, metalness: 0.35 })));
+    [[-24 * S, -6 * S], [-14 * S, -6 * S], [14 * S, -6 * S], [24 * S, -6 * S], [-38 * S, -6 * S], [38 * S, -6 * S], [-24 * S, 26 * S], [24 * S, 26 * S]].forEach(([x, z], si) => {
       let prev = null;
       for (let l = 0; l < 3; l++) prev = this._addBox({ prefix: 'ctr', x, y: 2.2 + l * 4.4, z, w: 12, h: 4.2, d: 6, material: cMats[(si + l) % cMats.length], type: 'container', hp: 58, supportedBy: prev });
     });
 
+    const hullMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.58, metalness: 0.35 }));
+    const shipBase = this._addBox({ prefix: 'ship', x: 0, y: 3.0, z: -48 * S, w: 72, h: 6.2, d: 18, material: hullMat, type: 'building', hp: 140, points: 500 });
+    this._addBox({ prefix: 'sbridge', x: -24, y: 12.5, z: -48 * S, w: 14, h: 13, d: 14, material: officeMat, cornice: true, corniceMat: podium, supportedBy: shipBase, points: 320 });
+    for (let k = 0; k < 3; k++) {
+      this._addBox({ prefix: 'sctr', x: 6 + k * 13, y: 8.2, z: -48 * S, w: 11.5, h: 4.2, d: 12, material: cMats[k % cMats.length], type: 'container', hp: 55, supportedBy: shipBase });
+    }
+
     this._addFlowerCluster(-24 * S, 24 * S, [0xf59e0b, 0xfef08a], 7, 5.5, false);
     this._addFlowerCluster(24 * S, 24 * S, [0xf97316, 0xfacc15], 7, 5.5, false);
-    this._populateBlueprintTraffic(38, [0, 16 * S]);
+    this._populateBlueprintTraffic(40, [-32 * S, 0, 16 * S, 32 * S]);
   }
 
   _buildCoastal() {
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(900, 260)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.95 })), 0, 0, -105, -Math.PI / 2);
-    const oGeo = this._trackGeo(new THREE.PlaneGeometry(900, 340, 44, 24)); oGeo.rotateX(-Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(2200, 620)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.95 })), 0, 0, -105, -Math.PI / 2);
+    const oGeo = this._trackGeo(new THREE.PlaneGeometry(2200, 900, 48, 24)); oGeo.rotateX(-Math.PI / 2);
     const ocean = new THREE.Mesh(oGeo, this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.2, metalness: 0.35, flatShading: true })));
     ocean.position.set(0, -0.35, 165); this.mapGroup.add(ocean); this.oceanGeo = oGeo;
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(900, 4.5)), this._trackMat(new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.85 })), 0, 0.08, 12, -Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(2200, 4.5)), this._trackMat(new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.85 })), 0, 0.08, 12, -Math.PI / 2);
 
     const roadMat = this._trackMat(new THREE.MeshStandardMaterial({ map: this._getAsphaltTexture('#475569'), roughness: 0.86 }));
     this._addStatic(this._trackGeo(new THREE.BoxGeometry(760, 0.08, 12)), roadMat, 0, 0.05, -24);
@@ -987,7 +1047,7 @@ export class MapManager {
   }
 
   _buildCyberpunk() {
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(900, 900)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0d061f, roughness: 0.82 })), 0, 0, 0, -Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(2200, 2200)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0d061f, roughness: 0.82 })), 0, 0, 0, -Math.PI / 2);
     this._addRoadGrid(true, 0x160d2e, 0x22d3ee);
 
     const corp = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x1e1b4b, metalness: 0.78, roughness: 0.25 }));
@@ -1008,7 +1068,7 @@ export class MapManager {
   }
 
   _buildDesert() {
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(900, 900)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0xd6b07c, roughness: 0.96 })), 0, 0, 0, -Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(2200, 2200)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0xd6b07c, roughness: 0.96 })), 0, 0, 0, -Math.PI / 2);
     this._addRoadGrid(false, 0x78716c, 0xfef08a);
 
     const concrete = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.88 }));
@@ -1033,7 +1093,7 @@ export class MapManager {
   }
 
   _buildAlpine(isNight) {
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(900, 900)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.94 })), 0, 0, 0, -Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(2200, 2200)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.94 })), 0, 0, 0, -Math.PI / 2);
     this._addStatic(this._trackGeo(new THREE.PlaneGeometry(420, 140)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.2, metalness: 0.4 })), 0, 12, -108, -Math.PI / 2);
     this._addStatic(this._trackGeo(new THREE.PlaneGeometry(420, 140)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.22 })), 0, -0.1, 125, -Math.PI / 2);
     this._addRoadGrid(isNight, 0x334155, 0xe2e8f0, [-24 * S, 24 * S]);
@@ -1126,6 +1186,7 @@ export class MapManager {
       const bz = this.bridgeZones[b];
       if (!bz.dropped && bz.ids.some((id) => this.physicsWorld.structures.get(id)?.destroyed)) {
         bz.dropped = true;
+        if (bz.decorGroup) bz.decorGroup.visible = false;
         this.vehicles.forEach((v) => {
           if (!v.destroyed && v.kind !== 'heli' && v.group.position.x >= bz.minX && v.group.position.x <= bz.maxX && v.group.position.z >= bz.minZ && v.group.position.z <= bz.maxZ) {
             this._detachVehicle(v, null, 0, 0);
@@ -1201,7 +1262,7 @@ export class MapManager {
     const mat = this._createFacadeMaterial('#475569', winPalette, isNight, 4, 6);
     mat.color.setHex(0xffffff);
 
-    const count = 96;
+    const count = 160;
     const geo = this._trackGeo(new THREE.BoxGeometry(1, 1, 1));
     const inst = new THREE.InstancedMesh(geo, mat, count);
     inst.receiveShadow = false;
@@ -1210,15 +1271,15 @@ export class MapManager {
     const color = new THREE.Color();
 
     for (let i = 0; i < count; i++) {
-      const ring = i < 48 ? 165 : 235;
-      const angle = ((i % 48) / 48) * Math.PI * 2 + (i >= 48 ? 0.065 : 0);
+      const ring = i >= 80 ? 320 : 215;
+      const angle = ((i % 80) / 80) * Math.PI * 2 + (i >= 80 ? 0.04 : 0);
       const jitter = ((i * 37) % 32) - 16;
       const r = ring + jitter;
       const x = Math.cos(angle) * r;
       const z = Math.sin(angle) * r;
       const w = 16 + ((i * 19) % 18);
       const d = 16 + ((i * 23) % 18);
-      const h = (i >= 48 ? 38 : 24) + ((i * 41) % 68);
+      const h = (i >= 80 ? 48 : 30) + ((i * 41) % 78);
       dummy.position.set(x, h * 0.5, z);
       dummy.scale.set(w, h, d);
       dummy.rotation.set(0, (i % 4) * 0.12, 0);
