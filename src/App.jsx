@@ -1,18 +1,8 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import {
-  Crosshair,
-  Bomb,
-  Activity,
-  Orbit,
-  Map as MapIcon,
-  RotateCcw,
-  Video,
-  VideoOff,
-  Volume2,
-  VolumeX,
-  Flame,
-  X,
+  Crosshair, Bomb, Activity, Orbit, ArrowDownToLine, Flame, Zap, Wind,
+  Map as MapIcon, RotateCcw, Video, VideoOff, Volume2, VolumeX, Car, X,
 } from 'lucide-react';
 import { PhysicsWorld } from './engine/PhysicsWorld.js';
 import { MapManager, MAP_PRESETS } from './engine/MapManager.js';
@@ -21,10 +11,8 @@ import { CameraController } from './engine/CameraController.js';
 import { SoundSynth } from './engine/SoundSynth.js';
 
 const WEAPON_ICONS = {
-  laser: Crosshair,
-  nuke: Bomb,
-  quake: Activity,
-  blackhole: Orbit,
+  laser: Crosshair, nuke: Bomb, quake: Activity, blackhole: Orbit,
+  rod: ArrowDownToLine, napalm: Flame, tesla: Zap, tornado: Wind,
 };
 
 export default function App() {
@@ -41,6 +29,8 @@ export default function App() {
   const [stats, setStats] = useState({ percent: 0, destroyed: 0, total: 0 });
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState(0);
+  const [vehiclesDestroyed, setVehiclesDestroyed] = useState(0);
+  const [cooldowns, setCooldowns] = useState({});
 
   const resetComboSoon = useCallback(() => {
     if (comboTimerRef.current) clearTimeout(comboTimerRef.current);
@@ -52,17 +42,8 @@ export default function App() {
     if (!container) return;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(
-      52,
-      container.clientWidth / container.clientHeight,
-      0.5,
-      500
-    );
-
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: 'high-performance',
-    });
+    const camera = new THREE.PerspectiveCamera(52, container.clientWidth / container.clientHeight, 0.5, 500);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.shadowMap.enabled = true;
@@ -71,58 +52,54 @@ export default function App() {
 
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
     scene.add(ambientLight);
-
     const sunLight = new THREE.DirectionalLight(0xfff3d6, 1.5);
     sunLight.position.set(55, 85, 40);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(1024, 1024);
-    sunLight.shadow.camera.left = -75;
-    sunLight.shadow.camera.right = 75;
-    sunLight.shadow.camera.top = 75;
-    sunLight.shadow.camera.bottom = -75;
-    sunLight.shadow.camera.far = 220;
+    sunLight.shadow.camera.left = -80; sunLight.shadow.camera.right = 80;
+    sunLight.shadow.camera.top = 80; sunLight.shadow.camera.bottom = -80;
     scene.add(sunLight);
 
     const soundSynth = new SoundSynth();
     const cameraCtrl = new CameraController(camera, renderer.domElement);
 
+    const handleVehicleBoom = () => {
+      soundSynth.playVehicleHorn();
+      soundSynth.playExplosion(0.95);
+      cameraCtrl.addTrauma(0.32);
+      setVehiclesDestroyed((v) => v + 1);
+      setScore((s) => s + 250);
+      setCombo((c) => c + 1);
+      resetComboSoon();
+    };
+
     const physicsWorld = new PhysicsWorld(scene, {
       onStructureDestroyed: (structure) => {
         soundSynth.playCrash(structure.type === 'skyscraper');
-        if (structure.type === 'skyscraper') {
-          cameraCtrl.triggerSlowMo(1.05, 0.34);
-          cameraCtrl.addTrauma(0.45);
-        }
+        if (structure.type === 'skyscraper') { cameraCtrl.triggerSlowMo(1.0, 0.36); cameraCtrl.addTrauma(0.45); }
         setScore((prev) => prev + structure.points);
         setCombo((prev) => prev + 1);
         resetComboSoon();
         setStats(physicsWorld.getDestructionStats());
       },
       onExplosion: ({ isChain }) => {
-        if (isChain) {
-          soundSynth.playExplosion(1.3);
-          cameraCtrl.addTrauma(0.65);
-        }
+        if (isChain) { soundSynth.playExplosion(1.3); cameraCtrl.addTrauma(0.65); }
       },
     });
 
     const mapManager = new MapManager(scene, physicsWorld);
-    const applyPresetLighting = (preset) => {
+    const applyLighting = (preset) => {
       ambientLight.intensity = preset.ambientIntensity;
       sunLight.color.setHex(preset.sunColor);
       sunLight.intensity = preset.sunIntensity;
     };
-
-    const initialPreset = mapManager.loadMap('downtown');
-    applyPresetLighting(initialPreset);
+    applyLighting(mapManager.loadMap('downtown'));
     setStats(physicsWorld.getDestructionStats());
 
-    const weaponSystem = new WeaponSystem(scene, physicsWorld, soundSynth, {
-      onFlash: () => {
-        setFlashActive(true);
-        setTimeout(() => setFlashActive(false), 180);
-      },
-      onShake: (amount) => cameraCtrl.addTrauma(amount),
+    const weaponSystem = new WeaponSystem(scene, physicsWorld, mapManager, soundSynth, {
+      onFlash: () => { setFlashActive(true); setTimeout(() => setFlashActive(false), 180); },
+      onShake: (a) => cameraCtrl.addTrauma(a),
+      onVehicleDestroyed: handleVehicleBoom,
     });
 
     const raycaster = new THREE.Raycaster();
@@ -130,106 +107,71 @@ export default function App() {
     const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const hitPoint = new THREE.Vector3();
 
-    const handleCanvasTap = (e) => {
+    const handleTap = (e) => {
       soundSynth.unlock();
       if (cameraCtrl.wasDragGesture()) return;
       const rect = renderer.domElement.getBoundingClientRect();
       pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointerNDC, camera);
-      if (raycaster.ray.intersectPlane(groundPlane, hitPoint)) {
-        weaponSystem.fireAt(hitPoint);
-      }
+      if (raycaster.ray.intersectPlane(groundPlane, hitPoint)) weaponSystem.fireAt(hitPoint);
     };
-    renderer.domElement.addEventListener('pointerup', handleCanvasTap);
+    renderer.domElement.addEventListener('pointerup', handleTap);
 
-    const handleResize = () => {
+    const onResize = () => {
       if (!container) return;
-      const w = container.clientWidth;
-      const h = container.clientHeight;
-      camera.aspect = w / h;
+      camera.aspect = container.clientWidth / container.clientHeight;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      renderer.setSize(container.clientWidth, container.clientHeight);
     };
-    window.addEventListener('resize', handleResize);
+    window.addEventListener('resize', onResize);
 
-    engineRef.current = {
-      mapManager,
-      physicsWorld,
-      weaponSystem,
-      cameraCtrl,
-      soundSynth,
-      applyPresetLighting,
-    };
+    engineRef.current = { mapManager, physicsWorld, weaponSystem, cameraCtrl, soundSynth, applyLighting };
 
-    let animId = 0;
-    let lastTime = performance.now();
-
+    let animId = 0, last = performance.now(), hudTick = 0;
     const animate = (now) => {
       animId = requestAnimationFrame(animate);
-      const rawDt = Math.min((now - lastTime) / 1000, 0.05);
-      lastTime = now;
-
-      const projPos = weaponSystem.getActiveProjectilePosition();
-      cameraCtrl.setFollowTarget(projPos);
-      const timeScale = cameraCtrl.update(rawDt);
-
-      const scaledDt = rawDt * timeScale;
+      const rawDt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      cameraCtrl.setFollowTarget(weaponSystem.getActiveProjectilePosition());
+      const scaledDt = rawDt * cameraCtrl.update(rawDt);
       weaponSystem.update(scaledDt);
+      mapManager.update(scaledDt, handleVehicleBoom);
       physicsWorld.step(scaledDt);
-
       renderer.render(scene, camera);
+
+      hudTick += rawDt;
+      if (hudTick > 0.1) {
+        hudTick = 0;
+        const map = {};
+        WEAPONS.forEach((w) => { map[w.id] = weaponSystem.getCooldownProgress(w.id); });
+        setCooldowns(map);
+      }
     };
     animId = requestAnimationFrame(animate);
 
     return () => {
       cancelAnimationFrame(animId);
       if (comboTimerRef.current) clearTimeout(comboTimerRef.current);
-      window.removeEventListener('resize', handleResize);
-      renderer.domElement.removeEventListener('pointerup', handleCanvasTap);
-      cameraCtrl.dispose();
-      weaponSystem.dispose();
-      mapManager.dispose();
-      physicsWorld.dispose();
-      soundSynth.dispose();
-      renderer.dispose();
-      if (renderer.domElement.parentNode === container) {
-        container.removeChild(renderer.domElement);
-      }
+      window.removeEventListener('resize', onResize);
+      renderer.domElement.removeEventListener('pointerup', handleTap);
+      cameraCtrl.dispose(); weaponSystem.dispose(); mapManager.dispose(); physicsWorld.dispose(); soundSynth.dispose(); renderer.dispose();
+      if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
       engineRef.current = null;
     };
   }, [resetComboSoon]);
 
-  const handleSelectWeapon = (weaponId) => {
-    setActiveWeapon(weaponId);
-    engineRef.current?.soundSynth.unlock();
-    engineRef.current?.weaponSystem.setWeapon(weaponId);
-  };
-
-  const handleLoadMap = (mapId) => {
-    const engine = engineRef.current;
-    if (!engine) return;
-    engine.weaponSystem.clearEffects();
-    const preset = engine.mapManager.loadMap(mapId);
-    engine.applyPresetLighting(preset);
-    engine.cameraCtrl.resetView();
+  const handleLoadMap = (id) => {
+    const e = engineRef.current;
+    if (!e) return;
+    e.weaponSystem.clearEffects();
+    const preset = e.mapManager.loadMap(id);
+    e.applyLighting(preset);
+    e.cameraCtrl.resetView();
     setActiveMap(preset.id);
-    setStats(engine.physicsWorld.getDestructionStats());
-    setScore(0);
-    setCombo(0);
+    setStats(e.physicsWorld.getDestructionStats());
+    setScore(0); setCombo(0); setVehiclesDestroyed(0);
     setMapModalOpen(false);
-  };
-
-  const handleToggleFollowCam = () => {
-    const next = !followCam;
-    setFollowCam(next);
-    engineRef.current?.cameraCtrl.setFollowEnabled(next);
-  };
-
-  const handleToggleMute = () => {
-    const next = !muted;
-    setMuted(next);
-    engineRef.current?.soundSynth.setMuted(next);
   };
 
   return (
@@ -239,74 +181,45 @@ export default function App() {
 
       <header className="hud-top">
         <div className="glass-pill stats-pill">
-          <div className="stat-item">
-            <span className="stat-label">DAMAGE</span>
-            <span className="stat-value">{stats.percent}%</span>
-          </div>
+          <div className="stat-item"><span className="stat-label">DAMAGE</span><span className="stat-value">{stats.percent}%</span></div>
           <div className="stat-divider" />
-          <div className="stat-item">
-            <span className="stat-label">SCORE</span>
-            <span className="stat-value">{score.toLocaleString()}</span>
-          </div>
+          <div className="stat-item"><span className="stat-label">SCORE</span><span className="stat-value">{score.toLocaleString()}</span></div>
+          <div className="stat-divider" />
+          <div className="stat-item"><span className="stat-label"><Car size={10} style={{ verticalAlign: 'middle' }} /> KO</span><span className="stat-value">{vehiclesDestroyed}</span></div>
         </div>
 
         <div className="hud-actions">
-          <button
-            type="button"
-            className="glass-btn"
-            onClick={() => setMapModalOpen(true)}
-            aria-label="Select Map"
-          >
-            <MapIcon size={18} />
-          </button>
-          <button
-            type="button"
-            className={`glass-btn ${followCam ? 'is-active' : ''}`}
-            onClick={handleToggleFollowCam}
-            aria-label="Toggle Follow Camera"
-          >
-            {followCam ? <Video size={18} /> : <VideoOff size={18} />}
-          </button>
-          <button
-            type="button"
-            className="glass-btn"
-            onClick={() => handleLoadMap(activeMap)}
-            aria-label="Reset Map"
-          >
-            <RotateCcw size={18} />
-          </button>
-          <button
-            type="button"
-            className="glass-btn"
-            onClick={handleToggleMute}
-            aria-label="Toggle Audio"
-          >
-            {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-          </button>
+          <button type="button" className="glass-btn" onClick={() => setMapModalOpen(true)} aria-label="Select Map"><MapIcon size={18} /></button>
+          <button type="button" className={`glass-btn ${followCam ? 'is-active' : ''}`} onClick={() => { const n = !followCam; setFollowCam(n); engineRef.current?.cameraCtrl.setFollowEnabled(n); }} aria-label="Toggle Follow Camera">{followCam ? <Video size={18} /> : <VideoOff size={18} />}</button>
+          <button type="button" className="glass-btn" onClick={() => handleLoadMap(activeMap)} aria-label="Reset Map"><RotateCcw size={18} /></button>
+          <button type="button" className="glass-btn" onClick={() => { const n = !muted; setMuted(n); engineRef.current?.soundSynth.setMuted(n); }} aria-label="Toggle Audio">{muted ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>
         </div>
       </header>
 
       {combo >= 2 && (
-        <div className="combo-badge">
-          <Flame size={16} />
-          <span>{combo}x COMBO</span>
-        </div>
+        <div className="combo-badge"><Flame size={15} /><span>{combo}x COMBO</span></div>
       )}
 
       <nav className="weapon-dock" aria-label="Weapons">
-        {WEAPONS.map((weapon) => {
-          const Icon = WEAPON_ICONS[weapon.id];
-          const isSelected = activeWeapon === weapon.id;
+        {WEAPONS.map((w) => {
+          const Icon = WEAPON_ICONS[w.id];
+          const cd = cooldowns[w.id] || 0;
+          const dashOffset = 113 * (1 - cd);
           return (
             <button
-              key={weapon.id}
+              key={w.id}
               type="button"
-              className={`weapon-btn ${isSelected ? 'selected' : ''}`}
-              style={{ '--accent': weapon.color }}
-              onClick={() => handleSelectWeapon(weapon.id)}
+              className={`weapon-btn ${activeWeapon === w.id ? 'selected' : ''}`}
+              style={{ '--accent': w.color }}
+              onClick={() => { setActiveWeapon(w.id); engineRef.current?.soundSynth.unlock(); engineRef.current?.weaponSystem.setWeapon(w.id); }}
             >
-              <Icon size={20} />
-              <span>{weapon.label}</span>
+              {cd > 0 && (
+                <svg className="cd-ring" viewBox="0 0 40 40">
+                  <circle cx="20" cy="20" r="18" strokeDasharray="113" strokeDashoffset={dashOffset} />
+                </svg>
+              )}
+              <Icon size={19} />
+              <span>{w.label}</span>
             </button>
           );
         })}
@@ -316,26 +229,14 @@ export default function App() {
         <div className="modal-backdrop" onClick={() => setMapModalOpen(false)}>
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2>Select City</h2>
-              <button
-                type="button"
-                className="glass-btn small"
-                onClick={() => setMapModalOpen(false)}
-                aria-label="Close"
-              >
-                <X size={18} />
-              </button>
+              <h2>Select City (6)</h2>
+              <button type="button" className="glass-btn small" onClick={() => setMapModalOpen(false)} aria-label="Close"><X size={18} /></button>
             </div>
             <div className="map-list">
-              {MAP_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  className={`map-card ${activeMap === preset.id ? 'active' : ''}`}
-                  onClick={() => handleLoadMap(preset.id)}
-                >
-                  <span>{preset.name}</span>
-                  {activeMap === preset.id && <span className="tag">ACTIVE</span>}
+              {MAP_PRESETS.map((p) => (
+                <button key={p.id} type="button" className={`map-card ${activeMap === p.id ? 'active' : ''}`} style={{ '--badge': p.accent }} onClick={() => handleLoadMap(p.id)}>
+                  <span>{p.name}</span>
+                  <span className="tag">{activeMap === p.id ? 'ACTIVE' : p.badge}</span>
                 </button>
               ))}
             </div>

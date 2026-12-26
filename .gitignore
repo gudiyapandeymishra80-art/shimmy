@@ -3,3 +3,5 @@ dist/
 android/app/build/
 .DS_Store
 *.log
+*.keystore
+*.jks
