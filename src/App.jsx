@@ -31,6 +31,13 @@ export default function App() {
   const [followCam, setFollowCam] = useState(false);
   const [panMode, setPanMode] = useState(false);
   const [fpsMode, setFpsMode] = useState(false);
+  const [nearVehicle, setNearVehicle] = useState(null);
+  const [drivingLabel, setDrivingLabel] = useState(null);
+  const [speedKmh, setSpeedKmh] = useState(0);
+  const nearVehRef = useRef(null);
+  const drivingVehRef = useRef(null);
+  const lastVehLabelRef = useRef(null);
+  const lastSpeedRef = useRef(-1);
   const [atmoOpen, setAtmoOpen] = useState(false);
   const [timeOfDay, setTimeOfDay] = useState(16.5);
   const [hazeLevel, setHazeLevel] = useState(0.55);
@@ -90,6 +97,29 @@ export default function App() {
     const soundSynth = new SoundSynth();
     const cameraCtrl = new CameraController(camera, renderer.domElement);
     const fpsCtrl = new FirstPersonController(camera);
+    const handleVehicleInteract = () => {
+      const eng = engineRef.current;
+      if (!eng?.fpsCtrl?.enabled || !eng?.mapManager) return;
+      if (drivingVehRef.current) {
+        const exited = eng.fpsCtrl.exitVehicle();
+        eng.mapManager.exitVehicle(exited || drivingVehRef.current);
+        drivingVehRef.current = null;
+        setDrivingLabel(null);
+        setSpeedKmh(0);
+        lastSpeedRef.current = -1;
+      } else if (nearVehRef.current?.vehicle) {
+        const v = nearVehRef.current.vehicle;
+        if (eng.mapManager.enterVehicle(v)) {
+          eng.fpsCtrl.enterVehicle(v);
+          drivingVehRef.current = v;
+          setDrivingLabel(nearVehRef.current.label);
+          setNearVehicle(null);
+          lastVehLabelRef.current = null;
+        }
+      }
+    };
+    fpsCtrl.onInteract = handleVehicleInteract;
+
     const atmosphere = new AtmosphereController(scene, renderer, { initialHour: 16.5, haze: 0.55, godrays: 0.72, contrast: 1.22 });
     cameraCtrl.radius = initial.w > initial.h ? 105 : 132;
 
@@ -192,7 +222,23 @@ export default function App() {
       cameraCtrl.setFollowTarget(weaponSystem.getActiveProjectilePosition());
       let timeScale = 1;
       if (fpsCtrl.enabled) {
-        fpsCtrl.update(rawDt);
+        if (drivingVehRef.current) {
+          const dv = drivingVehRef.current;
+          if (dv.destroyed || dv.detached) {
+            fpsCtrl.exitVehicle();
+            mapManager.exitVehicle(dv);
+            drivingVehRef.current = null;
+            setDrivingLabel(null);
+            setSpeedKmh(0);
+            lastSpeedRef.current = -1;
+          } else {
+            const ctrl = fpsCtrl.getControlsInput();
+            const spd = mapManager.driveVehicle(dv, ctrl.y, ctrl.x, ctrl.sprint, rawDt);
+            fpsCtrl.updateChaseCamera(dv, spd, rawDt);
+          }
+        } else {
+          fpsCtrl.update(rawDt);
+        }
       } else {
         timeScale = cameraCtrl.update(rawDt);
       }
@@ -209,6 +255,26 @@ export default function App() {
         const map = {};
         WEAPONS.forEach((w) => { map[w.id] = weaponSystem.getCooldownProgress(w.id); });
         setCooldowns(map);
+        if (fpsCtrl.enabled) {
+          if (drivingVehRef.current) {
+            if (fpsCtrl.currentSpeedKmh !== lastSpeedRef.current) {
+              lastSpeedRef.current = fpsCtrl.currentSpeedKmh;
+              setSpeedKmh(fpsCtrl.currentSpeedKmh);
+            }
+          } else {
+            const found = mapManager.findNearestInteractableVehicle(fpsCtrl.position, 13);
+            nearVehRef.current = found;
+            const nextLabel = found ? found.label : null;
+            if (nextLabel !== lastVehLabelRef.current) {
+              lastVehLabelRef.current = nextLabel;
+              setNearVehicle(nextLabel);
+            }
+          }
+        } else if (lastVehLabelRef.current !== null) {
+          nearVehRef.current = null;
+          lastVehLabelRef.current = null;
+          setNearVehicle(null);
+        }
       }
     };
     animId = requestAnimationFrame(animate);
@@ -250,7 +316,17 @@ export default function App() {
     if (next) {
       eng.fpsCtrl.enable({ x: 0, z: 44 }, { x: 0, z: 0 });
     } else {
+      if (drivingVehRef.current) {
+        eng.fpsCtrl.exitVehicle();
+        eng.mapManager?.exitVehicle(drivingVehRef.current);
+        drivingVehRef.current = null;
+      }
       eng.fpsCtrl.disable();
+      setDrivingLabel(null);
+      setNearVehicle(null);
+      setSpeedKmh(0);
+      lastVehLabelRef.current = null;
+      lastSpeedRef.current = -1;
       setSprintOn(false);
     }
   }, []);
@@ -446,6 +522,17 @@ export default function App() {
             <div ref={joyKnobRef} className="fps-joy-knob" />
           </div>
           <div className="fps-actions">
+            {(nearVehicle || drivingLabel) && (
+              <div className="fps-actions-row">
+                <button
+                  type="button"
+                  className={`fps-drive-btn ${drivingLabel ? 'is-driving' : ''}`}
+                  onClick={() => engineRef.current?.fpsCtrl?.onInteract?.()}
+                >
+                  <Car size={16} /> {drivingLabel ? `${speedKmh} KM/H · EXIT` : `DRIVE ${nearVehicle}`}
+                </button>
+              </div>
+            )}
             <div className="fps-actions-row">
               <button
                 type="button"
@@ -456,14 +543,17 @@ export default function App() {
                   engineRef.current?.fpsCtrl?.setSprint(next);
                 }}
               >
-                <Zap size={16} /> RUN
+                <Zap size={16} /> {drivingLabel ? 'BOOST' : 'RUN'}
               </button>
               <button
                 type="button"
                 className="fps-mini-btn"
-                onClick={() => engineRef.current?.fpsCtrl?.jump()}
+                onClick={() => {
+                  if (drivingLabel) engineRef.current?.fpsCtrl?.onInteract?.();
+                  else engineRef.current?.fpsCtrl?.jump();
+                }}
               >
-                JUMP
+                {drivingLabel ? 'EXIT' : 'JUMP'}
               </button>
             </div>
             <button

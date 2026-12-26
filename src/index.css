@@ -297,3 +297,26 @@ html, body, #root {
   background: linear-gradient(180deg, rgba(9, 13, 22, 0.94), rgba(15, 23, 42, 0.92)) !important;
   border: 1px solid rgba(255, 255, 255, 0.18) !important;
 }
+
+.fps-drive-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 124px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.85);
+  background: rgba(14, 116, 144, 0.82);
+  color: #f0f9ff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+.fps-drive-btn.is-driving {
+  border-color: rgba(251, 146, 60, 0.9);
+  background: rgba(154, 52, 18, 0.86);
+  color: #ffedd5;
+}

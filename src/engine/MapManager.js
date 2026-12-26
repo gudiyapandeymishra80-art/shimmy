@@ -1115,9 +1115,95 @@ export class MapManager {
     this._populateBlueprintTraffic(42, [-24 * S, 24 * S]);
   }
 
+  findNearestInteractableVehicle(pos, maxDist = 13) {
+    let best = null;
+    let bestDist = maxDist;
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const v = this.vehicles[i];
+      if (v.destroyed || v.detached || v.kind === 'heli' || v.playerDriven) continue;
+      const d = Math.hypot(v.group.position.x - pos.x, v.group.position.z - pos.z);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = v;
+      }
+    }
+    return best ? {
+      vehicle: best,
+      distance: bestDist,
+      kind: best.kind,
+      label: best.kind === 'police' ? 'POLICE' : best.kind === 'truck' ? 'TRUCK' : 'CAR',
+    } : null;
+  }
+
+  enterVehicle(v) {
+    if (!v || v.destroyed || v.detached || v.kind === 'heli') return false;
+    v.playerDriven = true;
+    v.parked = false;
+    const dirVec = new THREE.Vector3(0, 0, 1).applyQuaternion(v.group.quaternion);
+    v.driveHeading = Math.atan2(dirVec.x, dirVec.z);
+    v.driveSpeed = 0;
+    return true;
+  }
+
+  exitVehicle(v) {
+    if (!v) return;
+    v.playerDriven = false;
+    v.driveSpeed = 0;
+    if (!v.destroyed && !v.detached) v.parked = true;
+  }
+
+  driveVehicle(v, throttle, steer, boost, dt) {
+    if (!v || v.destroyed || v.detached || !v.playerDriven) return 0;
+    const clampedDt = Math.min(dt, 0.05);
+    const maxSpeed = (v.kind === 'police' ? 54 : v.kind === 'truck' ? 32 : 44) * (boost ? 1.38 : 1);
+    const accel = (v.kind === 'police' ? 42 : v.kind === 'truck' ? 22 : 34) * (boost ? 1.35 : 1);
+
+    let speed = v.driveSpeed || 0;
+    if (Math.abs(throttle) > 0.05) {
+      const target = throttle > 0 ? throttle * maxSpeed : throttle * maxSpeed * 0.5;
+      const rate = Math.sign(target) !== Math.sign(speed) && Math.abs(speed) > 1 ? accel * 1.9 : accel;
+      if (speed < target) speed = Math.min(target, speed + rate * clampedDt);
+      else speed = Math.max(target, speed - rate * clampedDt);
+    } else {
+      const drag = 26 * clampedDt;
+      if (Math.abs(speed) <= drag) speed = 0;
+      else speed -= Math.sign(speed) * drag;
+    }
+
+    const turnRate = v.kind === 'truck' ? 1.55 : v.kind === 'police' ? 2.45 : 2.15;
+    if (Math.abs(steer) > 0.04 && Math.abs(speed) > 0.6) {
+      const speedFactor = Math.min(1, Math.abs(speed) / 14);
+      const revSign = speed >= 0 ? 1 : -1;
+      v.driveHeading = (v.driveHeading || 0) - steer * turnRate * speedFactor * revSign * clampedDt;
+    }
+
+    const sinH = Math.sin(v.driveHeading || 0);
+    const cosH = Math.cos(v.driveHeading || 0);
+    v.group.position.x = THREE.MathUtils.clamp(v.group.position.x + sinH * speed * clampedDt, -260, 260);
+    v.group.position.z = THREE.MathUtils.clamp(v.group.position.z + cosH * speed * clampedDt, -260, 260);
+    v.group.rotation.set(0, v.driveHeading || 0, 0);
+    v.driveSpeed = speed;
+
+    if (Math.abs(speed) > 14) {
+      const vp = v.group.position;
+      for (let i = 0; i < this.vehicles.length; i++) {
+        const o = this.vehicles[i];
+        if (o === v || o.destroyed || o.detached || o.kind === 'heli') continue;
+        const dx = o.group.position.x - vp.x;
+        const dz = o.group.position.z - vp.z;
+        if (Math.hypot(dx, dz) < 7.2) {
+          this._detachVehicle(o, vp, 18, Math.abs(speed) * 0.95);
+        }
+      }
+    }
+    return speed;
+  }
+
   _detachVehicle(v, origin, radius, force) {
     if (!v.detached) {
       v.detached = true;
+      v.playerDriven = false;
+      v.parked = false;
       const p = v.group.position;
       const body = new CANNON.Body({
         mass: v.kind === 'truck' ? 8 : 3.2,
@@ -1201,7 +1287,7 @@ export class MapManager {
       const v = this.vehicles[i]; if (v.destroyed) continue;
       if (v.rotor) v.rotor.rotation.y += dt * 24;
       if (v.tailRotor) v.tailRotor.rotation.x += dt * 30;
-      if (!v.detached) {
+      if (!v.detached && !v.playerDriven && !v.parked) {
         let blocked = false;
         if (v.kind !== 'heli') {
           const vp = v.group.position;
