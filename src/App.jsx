@@ -250,6 +250,7 @@ export default function App() {
       const scaledDt = rawDt * timeScale;
       atmosphere.update(rawDt);
       weaponSystem.update(scaledDt);
+      npcSystem.update(dt, mapManager.vehicles);
       mapManager.update(scaledDt, handleVehicleBoom);
       physicsWorld.step(scaledDt);
       renderer.render(scene, camera);

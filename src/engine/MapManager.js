@@ -23,9 +23,9 @@ export class MapManager {
     this.mapGroup = new THREE.Group(); this.vehicleGroup = new THREE.Group(); this.skyGroup = new THREE.Group();
     this.scene.add(this.mapGroup); this.scene.add(this.vehicleGroup); this.scene.add(this.skyGroup);
     this.disposableGeometries = []; this.disposableMaterials = []; this.disposableTextures = [];
-    this.vehicles = []; this.policeBars = []; this.bridgeZones = []; this.oceanMeshes = [];
+    this.vehicles = []; this.policeBars = []; this.bridgeZones = []; this.bridgeSurfaces = []; this.solidColliders = []; this.oceanMeshes = []; this.lampLights = []; this._glowTex = null;
     this.currentMapId = null; this.currentBlueprint = null; this._idSeq = 0; this._blinkTime = 0;
-    this._facadeCache = new Map(); this._grassTex = null; this._helipadTex = null; this._hazardTex = null; this._sharedVeh = null;
+    this._facadeCache = new Map(); this._grassTex = null; this._helipadTex = null; this._hazardTex = null; this._glowTex = null; this._sharedVeh = null;
   }
   _nextId(prefix) { this._idSeq += 1; return `${prefix}_${this._idSeq}`; }
   _trackGeo(g) { this.disposableGeometries.push(g); return g; }
@@ -77,6 +77,22 @@ export class MapManager {
     this._hazardTex = tex; return tex;
   }
 
+    _getGlowTexture() {
+    if (this._glowTex) return this._glowTex;
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+    g.addColorStop(0.0, 'rgba(255,250,220,0.95)');
+    g.addColorStop(0.28, 'rgba(255,232,165,0.58)');
+    g.addColorStop(0.62, 'rgba(255,210,120,0.18)');
+    g.addColorStop(1.0, 'rgba(255,200,100,0.0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+    const tex = this._trackTex(new THREE.CanvasTexture(c));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this._glowTex = tex;
+    return tex;
+  }
+
   _getFacadeMaterial(style, isNight) {
     const key = `${style}_${isNight ? 'n' : 'd'}`;
     if (this._facadeCache.has(key)) return this._facadeCache.get(key);
@@ -107,7 +123,7 @@ export class MapManager {
         bCtx.fillStyle = 'rgba(255,255,255,0.22)'; bCtx.fillRect(px - 4, py + ph + 1, pw + 8, 4);
         if (rand() < (isNight ? (floorLit ? 0.52 : 0.22) : 0.0)) {
           const wCol = p.win[Math.floor(rand() * p.win.length)];
-          bCtx.fillStyle = wCol; bCtx.fillRect(px, py, pw, ph); eCtx.fillStyle = wCol; eCtx.fillRect(px + 2, py + 2, pw - 4, ph - 4);
+          bCtx.fillStyle = wCol; bCtx.fillRect(px, py, pw, ph); eCtx.save(); eCtx.shadowColor = wCol; eCtx.shadowBlur = isNight ? 18 : 10; eCtx.fillStyle = wCol; eCtx.fillRect(px + 1, py + 1, pw - 2, ph - 2); eCtx.restore();
         } else {
           const gg = bCtx.createLinearGradient(px, py, px, py + ph);
           if (isNight) { gg.addColorStop(0, '#1c2b44'); gg.addColorStop(1, '#070b14'); } else { gg.addColorStop(0, '#85bce8'); gg.addColorStop(1, '#1b3552'); }
@@ -122,7 +138,7 @@ export class MapManager {
     const emTex = this._trackTex(new THREE.CanvasTexture(cEm)); emTex.colorSpace = THREE.SRGBColorSpace; emTex.anisotropy = 4;
     const roughTex = this._trackTex(new THREE.CanvasTexture(cRough));
     const mat = this._trackMat(new THREE.MeshStandardMaterial({
-      map: baseTex, emissiveMap: emTex, emissive: isNight ? 0xffffff : 0x000000, emissiveIntensity: isNight ? 0.56 : 0.0,
+      map: baseTex, emissiveMap: emTex, emissive: 0xffffff, emissiveIntensity: isNight ? 1.85 : 0.48,
       roughnessMap: roughTex, roughness: 1.0, metalness: style === 'glass' ? 0.42 : 0.20,
     }));
     this._facadeCache.set(key, mat); return mat;
@@ -150,7 +166,8 @@ export class MapManager {
     group.position.set(cfg.x, cfg.y, cfg.z); this.mapGroup.add(group);
     const id = this._nextId(cfg.prefix || 'blk');
     this.physicsWorld.registerStructure({ id, mesh: mainMesh, type: cfg.type || 'building', size: { x: cfg.w, y: cfg.h, z: cfg.d }, position: { x: cfg.x, y: cfg.y, z: cfg.z }, hp: cfg.hp ?? 80, impulseThreshold: cfg.impulseThreshold ?? 42, debrisColors: cfg.debrisColors || [0x64748b, 0x94a3b8], debrisCount: cfg.debrisCount ?? 10, supportedBy: cfg.supportedBy || null, points: cfg.points ?? 150, explosive: Boolean(cfg.explosive), explosionRadius: cfg.explosionRadius ?? 26, explosionDamage: cfg.explosionDamage ?? 160 });
-    const reg = this.physicsWorld.structures.get(id); if (reg) reg.mesh = group; return id;
+    const reg = this.physicsWorld.structures.get(id); if (reg) reg.mesh = group; if (cfg.type !== "bridge") { this.solidColliders.push({ id, minX: cfg.x - cfg.w * 0.5, maxX: cfg.x + cfg.w * 0.5, minZ: cfg.z - cfg.d * 0.5, maxZ: cfg.z + cfg.d * 0.5 }); }
+    return id;
   }
 
   _addCyl(cfg) {
@@ -160,7 +177,8 @@ export class MapManager {
     mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); group.position.set(cfg.x, cfg.y, cfg.z); this.mapGroup.add(group);
     const id = this._nextId(cfg.prefix || 'cyl');
     this.physicsWorld.registerStructure({ id, mesh, type: cfg.type || 'tank', size: { x: rBot * 2, y: cfg.h, z: rBot * 2 }, position: { x: cfg.x, y: cfg.y, z: cfg.z }, hp: cfg.hp ?? 55, impulseThreshold: 36, debrisColors: cfg.debrisColors || [0xe2e8f0, 0xf59e0b, 0xdc2626], debrisCount: 10, supportedBy: cfg.supportedBy || null, points: cfg.points ?? 160, explosive: Boolean(cfg.explosive), explosionRadius: 28, explosionDamage: 180 });
-    const reg = this.physicsWorld.structures.get(id); if (reg) reg.mesh = group; return id;
+    const reg = this.physicsWorld.structures.get(id); if (reg) reg.mesh = group; this.solidColliders.push({ id, minX: cfg.x - rBot, maxX: cfg.x + rBot, minZ: cfg.z - rBot, maxZ: cfg.z + rBot });
+    return id;
   }
 
   _addDome(cfg) {
@@ -230,7 +248,59 @@ export class MapManager {
       rail.position.set(cx + (alongX ? 0 : o), br.y + 1.35, cz + (alongX ? o : 0)); decorGroup.add(rail);
     });
     this.mapGroup.add(decorGroup);
-    this.bridgeZones.push({ ids: [id], decorGroup, dropped: false, minX: Math.min(br.x1, br.x2) - br.w, maxX: Math.max(br.x1, br.x2) + br.w, minZ: Math.min(br.z1, br.z2) - br.w, maxZ: Math.max(br.z1, br.z2) + br.w });
+    const rampLen = br.rampLen || 18, deckTopY = br.y + 0.8, landY = 0.08;
+    const rdy = deckTopY - landY, slopeLen = Math.hypot(rampLen, rdy), rAngle = Math.atan2(rdy, rampLen);
+    const addRamp = (endX, endZ, sign) => {
+      const rMesh = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(alongX ? slopeLen : br.w, 1.0, alongX ? br.w : slopeLen)), deckMat);
+      rMesh.position.set(alongX ? endX + sign * rampLen * 0.5 : endX, (deckTopY + landY) * 0.5 - 0.35, alongX ? endZ : endZ + sign * rampLen * 0.5);
+      if (alongX) rMesh.rotation.z = sign * rAngle; else rMesh.rotation.x = -sign * rAngle;
+      rMesh.receiveShadow = true; decorGroup.add(rMesh);
+    };
+    if (alongX) { addRamp(Math.min(br.x1, br.x2), cz, -1); addRamp(Math.max(br.x1, br.x2), cz, 1); }
+    else { addRamp(cx, Math.min(br.z1, br.z2), -1); addRamp(cx, Math.max(br.z1, br.z2), 1); }
+    const _zone = {
+      ids: [id], decorGroup, dropped: false,
+      minX: Math.min(br.x1, br.x2) - br.w * 0.55, maxX: Math.max(br.x1, br.x2) + br.w * 0.55,
+      minZ: Math.min(br.z1, br.z2) - br.w * 0.55, maxZ: Math.max(br.z1, br.z2) + br.w * 0.55,
+    };
+    this.bridgeZones.push(_zone);
+    this.bridgeSurfaces.push({
+      zone: _zone, alongX,
+      minA: alongX ? Math.min(br.x1, br.x2) : Math.min(br.z1, br.z2),
+      maxA: alongX ? Math.max(br.x1, br.x2) : Math.max(br.z1, br.z2),
+      centerB: alongX ? cz : cx, halfW: br.w * 0.55, rampLen, deckTopY, landY,
+    });
+  }
+
+  _getSurfaceElevation(x, z, fallbackY = 0.22) {
+    for (let i = 0; i < this.bridgeSurfaces.length; i++) {
+      const bs = this.bridgeSurfaces[i];
+      if (bs.zone.dropped) continue;
+      const a = bs.alongX ? x : z, b = bs.alongX ? z : x;
+      if (Math.abs(b - bs.centerB) > bs.halfW) continue;
+      if (a >= bs.minA && a <= bs.maxA) return bs.deckTopY;
+      if (a >= bs.minA - bs.rampLen && a < bs.minA) return THREE.MathUtils.lerp(bs.landY, bs.deckTopY, (a - (bs.minA - bs.rampLen)) / bs.rampLen);
+      if (a > bs.maxA && a <= bs.maxA + bs.rampLen) return THREE.MathUtils.lerp(bs.landY, bs.deckTopY, 1 - (a - bs.maxA) / bs.rampLen);
+    }
+    return fallbackY;
+  }
+
+  _resolveVehicleBuildingCollision(v) {
+    const halfCar = v.kind === 'truck' ? 2.6 : 2.1;
+    let px = v.group.position.x, pz = v.group.position.z, hit = false;
+    for (let i = 0; i < this.solidColliders.length; i++) {
+      const c = this.solidColliders[i];
+      const st = this.physicsWorld.structures.get(c.id);
+      if (st && st.destroyed) continue;
+      const minX = c.minX - halfCar, maxX = c.maxX + halfCar, minZ = c.minZ - halfCar, maxZ = c.maxZ + halfCar;
+      if (px > minX && px < maxX && pz > minZ && pz < maxZ) {
+        const penL = px - minX, penR = maxX - px, penT = pz - minZ, penB = maxZ - pz;
+        const m = Math.min(penL, penR, penT, penB);
+        if (m === penL) px = minX; else if (m === penR) px = maxX; else if (m === penT) pz = minZ; else pz = maxZ;
+        hit = true;
+      }
+    }
+    if (hit) { v.group.position.x = px; v.group.position.z = pz; v.driveSpeed = -(v.driveSpeed || 0) * 0.25; }
   }
 
   _buildLandmark(lm, palette, isNight) {
@@ -279,6 +349,31 @@ export class MapManager {
       const bulbs = new THREE.InstancedMesh(this._trackGeo(new THREE.SphereGeometry(0.65, 8, 8)), this._trackMat(new THREE.MeshBasicMaterial({ color: bp.id === 'cyberpunk' ? 0xe879f9 : 0xfef08a })), bp.props.lamps.length);
       bp.props.lamps.forEach(([x, z, y], i) => { dummy.position.set(x, (y || 0) + 4.75, z); dummy.scale.set(1, 1, 1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); poles.setMatrixAt(i, dummy.matrix); dummy.position.set(x, (y || 0) + 9.6, z); dummy.updateMatrix(); bulbs.setMatrixAt(i, dummy.matrix); });
       this.mapGroup.add(poles); this.mapGroup.add(bulbs);
+      {
+        const lampHex = bp.id === 'cyberpunk' ? 0x22d3ee : 0xffe49e;
+        const isLit = bp.isNight || bp.id === 'harbor' || bp.id === 'alpine';
+        const glowTex = this._getGlowTexture();
+        const poolGeo = this._trackGeo(new THREE.PlaneGeometry(14, 14)); poolGeo.rotateX(-Math.PI / 2);
+        const poolMat = this._trackMat(new THREE.MeshBasicMaterial({ map: glowTex, color: lampHex, transparent: true, opacity: isLit ? 0.46 : 0.14, blending: THREE.AdditiveBlending, depthWrite: false }));
+        const pools = new THREE.InstancedMesh(poolGeo, poolMat, bp.props.lamps.length);
+        const spMat = this._trackMat(new THREE.SpriteMaterial({ map: glowTex, color: lampHex, transparent: true, opacity: isLit ? 0.85 : 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+        bp.props.lamps.forEach(([lx, lz, ly], li) => {
+          const by = ly || 0;
+          dummy.position.set(lx, by + 0.18, lz); dummy.scale.set(1, 1, 1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+          pools.setMatrixAt(li, dummy.matrix);
+          const halo = new THREE.Sprite(spMat); halo.position.set(lx, by + 9.6, lz);
+          halo.scale.set(isLit ? 7.5 : 4.2, isLit ? 7.5 : 4.2, 1); this.mapGroup.add(halo);
+        });
+        this.mapGroup.add(pools);
+        if (isLit) {
+          const step = Math.max(1, Math.floor(bp.props.lamps.length / 3));
+          for (let k = 0; k < 3 && k * step < bp.props.lamps.length; k++) {
+            const [lx, lz, ly] = bp.props.lamps[k * step];
+            const pl = new THREE.PointLight(lampHex, bp.isNight ? 38 : 22, 68, 1.5);
+            pl.position.set(lx, (ly || 0) + 10.5, lz); this.mapGroup.add(pl); this.lampLights.push(pl);
+          }
+        }
+      }
     }
     (bp.props.billboards || []).forEach(([x, z, rot, col, y]) => {
       const m = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(16, 7.5, 0.6)), this._trackMat(new THREE.MeshBasicMaterial({ color: col }))); m.position.set(x, y, z); m.rotation.y = rot; this.mapGroup.add(m);
@@ -341,7 +436,21 @@ export class MapManager {
     const bp = getMapBlueprint(preset.id);
     this.currentMapId = preset.id; this.currentBlueprint = bp;
 
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(1600, 1600)), this._trackMat(new THREE.MeshStandardMaterial({ color: bp.palette.ground, roughness: 0.94 })), 0, -0.05, 0, -Math.PI / 2);
+    const hasWater = bp.terrain.some((r) => r.kind === 'water' || r.kind === 'shallow_water');
+    const _groundMat = this._trackMat(new THREE.MeshStandardMaterial({ color: bp.palette.ground, roughness: 0.94 }));
+    if (!hasWater) {
+      this._addStatic(this._trackGeo(new THREE.PlaneGeometry(1600, 1600)), _groundMat, 0, -0.05, 0, -Math.PI / 2);
+    } else {
+      this._addStatic(this._trackGeo(new THREE.PlaneGeometry(1600, 1600)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x082f49, roughness: 0.98 })), 0, -5.5, 0, -Math.PI / 2);
+      const slabs = bp.landSlabs || (
+        bp.id === 'downtown' ? [{ x: -334, z: 0, w: 932, d: 1600, y: -0.05 }, { x: 504, z: 0, w: 592, d: 1600, y: -0.05 }] :
+        bp.id === 'cyberpunk' ? [{ x: -414, z: 0, w: 772, d: 1600, y: -0.05 }, { x: 414, z: 0, w: 772, d: 1600, y: -0.05 }] :
+        bp.id === 'harbor' ? [{ x: 0, z: -427.5, w: 1600, d: 745, y: -0.05 }] :
+        bp.id === 'alpine' ? [{ x: -417, z: 0, w: 766, d: 1600, y: -0.05 }, { x: 417, z: 0, w: 766, d: 1600, y: -0.05 }, { x: 0, z: -395, w: 68, d: 810, y: -0.05 }] :
+        [{ x: 0, z: -400, w: 1600, d: 800, y: -0.05 }]
+      );
+      slabs.forEach((s) => this._addStatic(this._trackGeo(new THREE.BoxGeometry(s.w, 1.2, s.d)), _groundMat, s.x, s.y - 0.6, s.z));
+    }
     bp.terrain.forEach((r) => {
       if (r.kind === 'water') {
         const wGeo = this._trackGeo(new THREE.PlaneGeometry(r.w, r.d, 40, 20)); wGeo.rotateX(-Math.PI / 2);
@@ -392,7 +501,7 @@ export class MapManager {
     if (Math.abs(steer) > 0.04 && Math.abs(speed) > 0.6) v.driveHeading = (v.driveHeading || 0) - steer * (v.kind === 'truck' ? 1.55 : 2.25) * Math.min(1, Math.abs(speed) / 14) * (speed >= 0 ? 1 : -1) * cDt;
     v.group.position.x = THREE.MathUtils.clamp(v.group.position.x + Math.sin(v.driveHeading) * speed * cDt, -260, 260);
     v.group.position.z = THREE.MathUtils.clamp(v.group.position.z + Math.cos(v.driveHeading) * speed * cDt, -260, 260);
-    v.group.rotation.set(0, v.driveHeading, 0); v.driveSpeed = speed;
+    v.driveSpeed = speed; this._resolveVehicleBuildingCollision(v); v.group.position.y = this._getSurfaceElevation(v.group.position.x, v.group.position.z, 0.22); v.group.rotation.set(0, v.driveHeading, 0);
     if (Math.abs(speed) > 14) for (let i = 0; i < this.vehicles.length; i++) { const o = this.vehicles[i]; if (o === v || o.destroyed || o.detached || o.kind === 'heli') continue; if (Math.hypot(o.group.position.x - v.group.position.x, o.group.position.z - v.group.position.z) < 7.2) this._detachVehicle(o, v.group.position, 18, Math.abs(speed) * 0.95); }
     return speed;
   }
@@ -436,7 +545,7 @@ export class MapManager {
     for (let i = 0; i < this.policeBars.length; i++) { this.policeBars[i].rBar.visible = flash; this.policeBars[i].bBar.visible = !flash; }
     for (let m = 0; m < this.oceanMeshes.length; m++) {
       const pos = this.oceanMeshes[m].attributes.position, t = this._blinkTime * 1.9;
-      for (let i = 0; i < pos.count; i++) pos.setY(i, Math.sin(pos.getX(i) * 0.03 + t) * 0.65 + Math.cos(pos.getZ(i) * 0.05 + t * 1.2) * 0.5);
+      for (let i = 0; i < pos.count; i++) pos.setY(i, Math.sin(pos.getX(i) * 0.04 + t) * 0.22 + Math.cos(pos.getZ(i) * 0.06 + t * 1.15) * 0.16);
       pos.needsUpdate = true;
     }
     for (let b = 0; b < this.bridgeZones.length; b++) {
@@ -452,7 +561,7 @@ export class MapManager {
       if (!v.detached && !v.playerDriven && !v.parked) {
         v.t += dt * v.speed * v.dir;
         if (v.t >= 1) { v.t = 1; v.dir = -1; v.group.lookAt(v.start); } else if (v.t <= 0) { v.t = 0; v.dir = 1; v.group.lookAt(v.end); }
-        v.group.position.lerpVectors(v.start, v.end, v.t);
+        v.group.position.lerpVectors(v.start, v.end, v.t); if (v.kind !== 'heli') v.group.position.y = this._getSurfaceElevation(v.group.position.x, v.group.position.z, v.start.y);
       } else if (v.body) {
         v.airTime += dt; v.group.position.copy(v.body.position); v.group.quaternion.copy(v.body.quaternion);
         if (v.airTime > 3.0 || v.group.position.y < -12) this._destroyVehicle(v, onVehicleDestroyed);
@@ -464,11 +573,11 @@ export class MapManager {
     while (this.vehicleGroup.children.length) this.vehicleGroup.remove(this.vehicleGroup.children[0]);
     while (this.skyGroup.children.length) this.skyGroup.remove(this.skyGroup.children[0]);
     this.vehicles.forEach((v) => { if (v.body) this.physicsWorld.world.removeBody(v.body); });
-    this.vehicles = []; this.policeBars = []; this.bridgeZones = []; this.oceanMeshes = [];
+    this.vehicles = []; this.policeBars = []; this.bridgeZones = []; this.bridgeSurfaces = []; this.solidColliders = []; this.oceanMeshes = []; this.lampLights = [];
     this.disposableGeometries.forEach((g) => g.dispose()); this.disposableGeometries = [];
     this.disposableMaterials.forEach((m) => m.dispose()); this.disposableMaterials = [];
     this.disposableTextures.forEach((t) => t.dispose()); this.disposableTextures = [];
-    this._facadeCache.clear(); this._grassTex = null; this._helipadTex = null; this._hazardTex = null; this._sharedVeh = null;
+    this._facadeCache.clear(); this._grassTex = null; this._helipadTex = null; this._hazardTex = null; this._glowTex = null; this._sharedVeh = null;
     this.physicsWorld.clearStructures();
   }
   dispose() { this.clearMap(); this.scene.remove(this.mapGroup); this.scene.remove(this.vehicleGroup); this.scene.remove(this.skyGroup); }
