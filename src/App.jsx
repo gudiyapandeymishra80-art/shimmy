@@ -151,6 +151,7 @@ export default function App() {
     });
 
     const mapManager = new MapManager(scene, physicsWorld);
+    if (fpsCtrl.setMapManager) fpsCtrl.setMapManager(mapManager);
     const npcSystem = new NpcSystem(scene);
     const applyLighting = (preset) => {
       ambientLight.intensity = preset.ambientIntensity;
