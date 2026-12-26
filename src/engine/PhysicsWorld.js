@@ -12,10 +12,14 @@ const COLLISION_GROUP_DEBRIS = 4;
 export class PhysicsWorld {
   constructor(scene, options = {}) {
     this.scene = scene;
-    this.maxDebris = options.maxDebris ?? 240;
+    this.maxDebris = options.maxDebris ?? 150;
     this.maxParticles = options.maxParticles ?? 320;
     this.onStructureDestroyed = options.onStructureDestroyed ?? null;
     this.onExplosion = options.onExplosion ?? null;
+    this.onShadowDirty = options.onShadowDirty ?? null;
+    this.spatialCellSize = 40;
+    this.spatialGrid = new Map();
+    this.activeDebrisCount = 0;
 
     this.world = new CANNON.World({ gravity: new CANNON.Vec3(0, -24, 0) });
     this.world.broadphase = new CANNON.SAPBroadphase(this.world);
@@ -165,6 +169,104 @@ export class PhysicsWorld {
     return Math.hypot(dx, dy, dz);
   }
 
+
+  _cellCoord(v) { return Math.floor(v / this.spatialCellSize); }
+
+  _addToSpatialGrid(structure) {
+    const hx = structure.size.x * 0.5;
+    const hz = structure.size.z * 0.5;
+    const minCx = this._cellCoord(structure.position.x - hx);
+    const maxCx = this._cellCoord(structure.position.x + hx);
+    const minCz = this._cellCoord(structure.position.z - hz);
+    const maxCz = this._cellCoord(structure.position.z + hz);
+    for (let cx = minCx; cx <= maxCx; cx++) {
+      for (let cz = minCz; cz <= maxCz; cz++) {
+        const key = `${cx},${cz}`;
+        let bucket = this.spatialGrid.get(key);
+        if (!bucket) { bucket = []; this.spatialGrid.set(key, bucket); }
+        bucket.push(structure);
+      }
+    }
+  }
+
+  _querySpatialRadius(ox, oz, radius) {
+    const minCx = this._cellCoord(ox - radius);
+    const maxCx = this._cellCoord(ox + radius);
+    const minCz = this._cellCoord(oz - radius);
+    const maxCz = this._cellCoord(oz + radius);
+    const out = new Set();
+    for (let cx = minCx; cx <= maxCx; cx++) {
+      for (let cz = minCz; cz <= maxCz; cz++) {
+        const bucket = this.spatialGrid.get(`${cx},${cz}`);
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i++) out.add(bucket[i]);
+      }
+    }
+    return out;
+  }
+
+  // BFS flood-fill: drop only disconnected floating upper islands when their base is destroyed
+  _runStructuralBFS(destroyedStructure, origin, blastForce) {
+    const startChildren = this.childrenBySupport.get(destroyedStructure.id);
+    if (!startChildren || !startChildren.length) return;
+
+    const toCheck = [];
+    for (let i = 0; i < startChildren.length; i++) {
+      const ch = this.structures.get(startChildren[i]);
+      if (ch && !ch.destroyed && !ch.collapseQueued) toCheck.push(ch);
+    }
+
+    for (const seed of toCheck) {
+      if (seed.destroyed || seed.collapseQueued) continue;
+      // Walk support graph from seed to see if any intact ground-anchored node is reachable
+      const visited = new Set([seed.id]);
+      const queue = [seed];
+      let anchored = false;
+
+      while (queue.length > 0) {
+        const cur = queue.shift();
+        const bottomY = cur.position.y - cur.size.y * 0.5;
+        if (bottomY <= 1.6 || !cur.supportedBy) {
+          anchored = true;
+          break;
+        }
+        // Check support parent
+        const parent = this.structures.get(cur.supportedBy);
+        if (parent && !parent.destroyed && !visited.has(parent.id)) {
+          visited.add(parent.id);
+          queue.push(parent);
+        }
+        // Check intact children
+        const kids = this.childrenBySupport.get(cur.id);
+        if (kids) {
+          for (let k = 0; k < kids.length; k++) {
+            const kn = this.structures.get(kids[k]);
+            if (kn && !kn.destroyed && !visited.has(kn.id)) {
+              visited.add(kn.id);
+              queue.push(kn);
+            }
+          }
+        }
+      }
+
+      if (!anchored) {
+        // Disconnected floating island -> drop realistically with staggered gravity timing
+        for (const vid of visited) {
+          const floating = this.structures.get(vid);
+          if (floating && !floating.destroyed && !floating.collapseQueued) {
+            floating.collapseQueued = true;
+            this.pendingCollapses.push({
+              structure: floating,
+              origin,
+              force: Math.max(16, blastForce * 0.45),
+              delay: 0.08 + Math.random() * 0.18,
+            });
+          }
+        }
+      }
+    }
+  }
+
   registerStructure(config) {
     const {
       id, mesh, type = 'building', size, position, hp = 100, impulseThreshold = 55,
@@ -211,6 +313,7 @@ export class PhysicsWorld {
     this.world.addBody(body);
     this.structures.set(id, structure);
     this.bodyToStructure.set(body.id, structure);
+    this._addToSpatialGrid(structure);
     if (supportedBy) {
       let list = this.childrenBySupport.get(supportedBy);
       if (!list) { list = []; this.childrenBySupport.set(supportedBy, list); }
@@ -312,7 +415,8 @@ export class PhysicsWorld {
     if (this.onExplosion) this.onExplosion({ origin: { x: ox, y: oy, z: oz }, radius, force, isChain, damageType });
 
     const rSq = radius * radius;
-    for (const structure of this.structures.values()) {
+    const nearby = this._querySpatialRadius(ox, oz, radius);
+    for (const structure of nearby) {
       if (structure.destroyed) continue;
       const dx = structure.position.x - ox, dy = structure.position.y - oy, dz = structure.position.z - oz;
       const distSq = dx * dx + dy * dy + dz * dz;
@@ -351,20 +455,30 @@ export class PhysicsWorld {
 
     const { x, y, z } = structure.position;
     const { x: sx, y: sy, z: sz } = structure.size;
-    const count = Math.min(structure.debrisCount, 14);
-    for (let i = 0; i < count; i++) {
-      const px = x + (Math.random() - 0.5) * sx * 0.85;
-      const py = y + (Math.random() - 0.5) * sy * 0.85;
-      const pz = z + (Math.random() - 0.5) * sz * 0.85;
-      const cX = Math.max(0.6, Math.min(2.4, sx * (0.18 + Math.random() * 0.16)));
-      const cY = Math.max(0.6, Math.min(2.4, sy * (0.18 + Math.random() * 0.18)));
-      const cZ = Math.max(0.6, Math.min(2.4, sz * (0.18 + Math.random() * 0.16)));
-      const colorHex = structure.debrisColors[i % structure.debrisColors.length];
-      const ox = origin ? origin.x : x, oy = origin ? origin.y : y - 1, oz = origin ? origin.z : z;
-      const dx = px - ox, dy = Math.max(0.35, py - oy), dz = pz - oz;
-      const len = Math.hypot(dx, dy, dz) || 1;
-      const speed = Math.max(6, blastForce * 0.3) * (0.5 + Math.random() * 0.7);
-      this.spawnDebris(px, py, pz, cX, cY, cZ, (dx / len) * speed, (dy / len) * speed + 4, (dz / len) * speed, colorHex);
+    if (this.onShadowDirty) this.onShadowDirty();
+    const count = structure.type === "road" ? 6 : 8;
+    const nx = structure.type === 'road' ? 3 : 2;
+    const ny = structure.type === 'road' ? 1 : 2;
+    const nz = 2;
+    const bx = Math.max(0.7, Math.min(2.6, sx / nx * 0.72));
+    const by = Math.max(0.6, Math.min(2.6, sy / ny * 0.72));
+    const bz = Math.max(0.7, Math.min(2.6, sz / nz * 0.72));
+    let ci = 0;
+    for (let ix = 0; ix < nx; ix++) {
+      for (let iy = 0; iy < ny; iy++) {
+        for (let iz = 0; iz < nz; iz++) {
+          const px = x + ((ix + 0.5) / nx - 0.5) * sx * 0.82;
+          const py = y + ((iy + 0.5) / ny - 0.5) * sy * 0.82;
+          const pz = z + ((iz + 0.5) / nz - 0.5) * sz * 0.82;
+          const colorHex = structure.debrisColors[ci % structure.debrisColors.length];
+          ci++;
+          const ox = origin ? origin.x : x, oy = origin ? origin.y : y - 1, oz = origin ? origin.z : z;
+          const dx = px - ox, dy = Math.max(0.35, py - oy), dz = pz - oz;
+          const len = Math.hypot(dx, dy, dz) || 1;
+          const speed = Math.max(5.5, blastForce * 0.28) * (0.55 + Math.random() * 0.55);
+          this.spawnDebris(px, py, pz, bx, by, bz, (dx / len) * speed, (dy / len) * speed + 3.5, (dz / len) * speed, colorHex);
+        }
+      }
     }
 
     // Strictly localized destruction: only propagate light shock damage to directly resting upper chunk, never wipe whole tower
@@ -381,17 +495,18 @@ export class PhysicsWorld {
     if (structure.explosive) {
       this.pendingExplosions.push({ origin: { x, y, z }, radius: structure.explosionRadius, force: structure.explosionForce, damage: structure.explosionDamage, delay: 0.12 + Math.random() * 0.16 });
     }
+    this._runStructuralBFS(structure, { x, y, z }, blastForce);
     if (this.onStructureDestroyed) this.onStructureDestroyed(structure);
   }
 
   spawnDebris(x, y, z, sx, sy, sz, vx, vy, vz, colorHex) {
     const slot = this.debrisPool[this.debrisCursor];
     this.debrisCursor = (this.debrisCursor + 1) % this.maxDebris;
-    if (slot.active) this.world.removeBody(slot.body);
+    if (slot.active) { this.world.removeBody(slot.body); } else { this.activeDebrisCount++; }
 
     slot.active = true;
     slot.life = 0;
-    slot.maxLife = 4.6 + Math.random() * 2.0;
+    slot.maxLife = this.activeDebrisCount > 95 ? (2.4 + Math.random() * 1.1) : (4.0 + Math.random() * 1.8);
     slot.scale.set(sx, sy, sz);
 
     const he = slot.body.shapes[0].halfExtents;
@@ -469,6 +584,7 @@ export class PhysicsWorld {
       slot.life += dt;
       if (slot.life >= slot.maxLife || slot.body.position.y < -15) {
         slot.active = false;
+        this.activeDebrisCount = Math.max(0, this.activeDebrisCount - 1);
         this.world.removeBody(slot.body);
         this.debrisMesh.setMatrixAt(slot.index, HIDDEN_MATRIX);
         continue;
@@ -508,6 +624,8 @@ export class PhysicsWorld {
     this.structures.clear();
     this.bodyToStructure.clear();
     this.childrenBySupport.clear();
+    this.spatialGrid.clear();
+    this.activeDebrisCount = 0;
     for (let i = 0; i < this.clonedDamageMaterials.length; i++) this.clonedDamageMaterials[i].dispose();
     this.clonedDamageMaterials.length = 0;
     this.meltingStructures.clear();

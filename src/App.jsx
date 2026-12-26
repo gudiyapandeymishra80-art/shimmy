@@ -83,6 +83,8 @@ export default function App() {
     renderer.setSize(initial.w, initial.h);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     container.appendChild(renderer.domElement);
 
     const hemiLight = new THREE.HemisphereLight(0x3b82f6, 0x1e293b, 0.65);
@@ -137,6 +139,7 @@ export default function App() {
     };
 
     const physicsWorld = new PhysicsWorld(scene, {
+      onShadowDirty: () => { renderer.shadowMap.needsUpdate = true; },
       onStructureDestroyed: (structure) => {
         soundSynth.playCrash(structure.type === 'skyscraper');
         if (structure.type === 'skyscraper') { cameraCtrl.triggerSlowMo(0.95, 0.38); cameraCtrl.addTrauma(0.45); }
@@ -157,6 +160,7 @@ export default function App() {
       const targetHour = preset.isNight ? 22.5 : preset.id === 'desert' ? 16.5 : preset.id === 'harbor' ? 17.8 : preset.id === 'alpine' ? 10.5 : 13.5;
       ambientLight.intensity = preset.isNight ? 0.14 : 0.18;
       atmosphere.setTimeOfDay(targetHour);
+      renderer.shadowMap.needsUpdate = true;
       setTimeOfDay(targetHour);
     };
     applyLighting(mapManager.loadMap('downtown'));
@@ -218,7 +222,7 @@ export default function App() {
     const resizeObs = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
     if (resizeObs) resizeObs.observe(container);
 
-    engineRef.current = { mapManager, physicsWorld, npcSystem, weaponSystem, cameraCtrl, fpsCtrl, atmosphere, soundSynth, applyLighting };
+    engineRef.current = { renderer, mapManager, physicsWorld, npcSystem, weaponSystem, cameraCtrl, fpsCtrl, atmosphere, soundSynth, applyLighting };
 
     let animId = 0, last = performance.now(), hudTick = 0;
     const animate = (now) => {
@@ -250,6 +254,7 @@ export default function App() {
       }
       const scaledDt = rawDt * timeScale;
       atmosphere.update(rawDt);
+      if (atmosphere.autoCycle) renderer.shadowMap.needsUpdate = true;
       weaponSystem.update(scaledDt);
       npcSystem.update(scaledDt, mapManager.vehicles);
       mapManager.update(scaledDt, handleVehicleBoom);
@@ -607,7 +612,7 @@ export default function App() {
             onChange={(e) => {
               const v = parseFloat(e.target.value);
               setTimeOfDay(v);
-              engineRef.current?.atmosphere?.setTimeOfDay(v);
+              engineRef.current?.atmosphere?.setTimeOfDay(v); if (engineRef.current?.renderer) engineRef.current.renderer.shadowMap.needsUpdate = true;
             }}
           />
           <div className="atmo-presets">
