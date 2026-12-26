@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 
 const SKY_KEYS = [
-  { h: 0,    bg: 0x050914, fog: 0x080f20, sun: 0x7aa2f7, hemiSky: 0x1d2b4a, hemiGnd: 0x0b1020, ray: 0.0,  sunI: 0.55, hemiI: 0.45, hazeBase: 0.0018, cloud: 0x3b4e73, cloudEm: 0x0f172a },
-  { h: 5,    bg: 0x0e1830, fog: 0x16223c, sun: 0x8ea9e6, hemiSky: 0x2c3f6b, hemiGnd: 0x141824, ray: 0.14, sunI: 0.78, hemiI: 0.52, hazeBase: 0.0020, cloud: 0x627399, cloudEm: 0x1e293b },
+  { h: 0,    bg: 0x050914, fog: 0x080f20, sun: 0x7aa2f7, hemiSky: 0x1d2b4a, hemiGnd: 0x0b1020, ray: 0.0,  sunI: 0.55, hemiI: 0.45, hazeBase: 0.0018, cloud: 0x1e293b, cloudEm: 0x090f1d },
+  { h: 5,    bg: 0x0e1830, fog: 0x16223c, sun: 0x8ea9e6, hemiSky: 0x2c3f6b, hemiGnd: 0x141824, ray: 0.14, sunI: 0.78, hemiI: 0.52, hazeBase: 0.0020, cloud: 0x334155, cloudEm: 0x0f172a },
   { h: 6.5,  bg: 0xef9a6b, fog: 0xf4b183, sun: 0xffb370, hemiSky: 0xffcfa3, hemiGnd: 0x3b2f35, ray: 0.9,  sunI: 2.35, hemiI: 0.65, hazeBase: 0.0022, cloud: 0xffe0c4, cloudEm: 0xf59e6b },
   { h: 9,    bg: 0x6ab4f5, fog: 0x9fd0fa, sun: 0xfff0d4, hemiSky: 0xaed8ff, hemiGnd: 0x454f5b, ray: 0.7,  sunI: 2.85, hemiI: 0.78, hazeBase: 0.0013, cloud: 0xffffff, cloudEm: 0xdbeafe },
   { h: 12,   bg: 0x5aa9f0, fog: 0x9dcdf7, sun: 0xfff7e8, hemiSky: 0xbfe2ff, hemiGnd: 0x47505c, ray: 0.58, sunI: 3.1,  hemiI: 0.85, hazeBase: 0.0011, cloud: 0xffffff, cloudEm: 0xe0f2fe },
   { h: 16,   bg: 0x72b0ea, fog: 0xb7d4ec, sun: 0xffe4bd, hemiSky: 0xc2d8ee, hemiGnd: 0x4b4a46, ray: 0.8,  sunI: 2.75, hemiI: 0.74, hazeBase: 0.0015, cloud: 0xfff4e6, cloudEm: 0xfed7aa },
   { h: 18,   bg: 0xd96e4a, fog: 0xe39468, sun: 0xff9452, hemiSky: 0xffb085, hemiGnd: 0x32232c, ray: 0.95, sunI: 2.45, hemiI: 0.58, hazeBase: 0.0021, cloud: 0xffd1b0, cloudEm: 0xea6d44 },
   { h: 19.5, bg: 0x2b244d, fog: 0x3a2f5c, sun: 0xff7b66, hemiSky: 0x564682, hemiGnd: 0x161423, ray: 0.25, sunI: 1.05, hemiI: 0.48, hazeBase: 0.0019, cloud: 0x8e6b9e, cloudEm: 0x3b2854 },
-  { h: 21.5, bg: 0x070d1c, fog: 0x0b1429, sun: 0x7aa2f7, hemiSky: 0x1e2e52, hemiGnd: 0x0b1020, ray: 0.0,  sunI: 0.6,  hemiI: 0.45, hazeBase: 0.0018, cloud: 0x3b4d70, cloudEm: 0x0f172a },
-  { h: 24,   bg: 0x050914, fog: 0x080f20, sun: 0x7aa2f7, hemiSky: 0x1d2b4a, hemiGnd: 0x0b1020, ray: 0.0,  sunI: 0.55, hemiI: 0.45, hazeBase: 0.0018, cloud: 0x3b4e73, cloudEm: 0x0f172a },
+  { h: 21.5, bg: 0x070d1c, fog: 0x0b1429, sun: 0x7aa2f7, hemiSky: 0x1e2e52, hemiGnd: 0x0b1020, ray: 0.0,  sunI: 0.6,  hemiI: 0.45, hazeBase: 0.0018, cloud: 0x1e293b, cloudEm: 0x090f1d },
+  { h: 24,   bg: 0x050914, fog: 0x080f20, sun: 0x7aa2f7, hemiSky: 0x1d2b4a, hemiGnd: 0x0b1020, ray: 0.0,  sunI: 0.55, hemiI: 0.45, hazeBase: 0.0018, cloud: 0x1e293b, cloudEm: 0x090f1d },
 ];
 
 function createRayTexture() {
@@ -150,7 +150,7 @@ export class AtmosphereController {
       const dist = isLow ? 210 + ((i * 73) % 210) : 140 + ((i * 97) % 190);
       const cx = Math.cos(angle) * dist;
       const cz = Math.sin(angle) * dist;
-      const cy = isLow ? 52 + (i % 4) * 11 : 108 + (i % 3) * 14;
+      const cy = isLow ? 92 + (i % 4) * 12 : 138 + (i % 3) * 16;
       const speed = (isLow ? 4.2 : 2.6) + (i % 3) * 1.1;
       const puffs = 5;
       for (let p = 0; p < puffs; p++) {
@@ -167,11 +167,11 @@ export class AtmosphereController {
       }
     }
 
-    this._cloudGeo = new THREE.IcosahedronGeometry(1, 1);
+    this._cloudGeo = new THREE.SphereGeometry(1, 12, 8);
     this._cloudMat = new THREE.MeshLambertMaterial({
       color: 0xffffff,
       emissive: 0x000000,
-      emissiveIntensity: 0.42,
+      emissiveIntensity: 0.32,
       transparent: true,
       opacity: 0.92,
       depthWrite: false,
@@ -257,7 +257,7 @@ export class AtmosphereController {
 
     this._cloudMat.color.copy(this._cloudCol);
     this._cloudMat.emissive.copy(this._cloudEmCol);
-    this._cloudMat.opacity = isDay ? 0.92 : 0.68;
+    this._cloudMat.opacity = isDay ? 0.84 : 0.36;
 
     this._sunHalo.position.copy(this._sunPos);
     this._haloMat.color.copy(this._sunCol);

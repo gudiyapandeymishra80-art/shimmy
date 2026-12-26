@@ -211,7 +211,7 @@ export class MapManager {
   }
 
   _createFacadeMaterial(baseColor, winColors, isNight, cols = 4, rows = 4, accentStrip = null) {
-    const w = 256, h = 256;
+    const w = 512, h = 512;
     const rand = seededRand(baseColor.charCodeAt(1) * 997 + cols * 71 + rows * 37 + (isNight ? 5 : 13));
 
     const cBase = document.createElement('canvas'); cBase.width = w; cBase.height = h;
@@ -256,10 +256,12 @@ export class MapManager {
     for (let r = 0; r < rows; r++) {
       const floorWarmBias = rand() > 0.55;
       for (let c = 0; c < cols; c++) {
-        const px = Math.round(c * cellW + 7);
-        const py = Math.round(r * cellH + 9);
-        const pw = Math.round(cellW - 14);
-        const ph = Math.round(cellH - 17);
+        const padX = Math.max(3, Math.round(cellW * 0.11));
+        const padY = Math.max(4, Math.round(cellH * 0.16));
+        const px = Math.round(c * cellW + padX);
+        const py = Math.round(r * cellH + padY);
+        const pw = Math.round(cellW - padX * 2);
+        const ph = Math.round(cellH - padY * 2);
 
         bCtx.fillStyle = 'rgba(0,0,0,0.48)';
         bCtx.fillRect(px - 2, py - 2, pw + 4, ph + 4);
@@ -333,7 +335,7 @@ export class MapManager {
       map,
       emissive: new THREE.Color(0xffffff),
       emissiveMap,
-      emissiveIntensity: isNight ? 1.05 : 0.24,
+      emissiveIntensity: isNight ? 0.72 : 0.18,
       roughness: 1.0,
       roughnessMap,
       metalness: 0.42,
@@ -936,9 +938,9 @@ export class MapManager {
     this._addRoadGrid(isNight, 0x1e293b, 0xfacc15);
 
     const podium = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.45 }));
-    const f1 = this._createFacadeMaterial('#1e3a5f', ['#fde68a', '#bae6fd', '#e0f2fe'], isNight, 4, 4);
-    const f2 = this._createFacadeMaterial('#273449', ['#fef08a', '#93c5fd', '#ffffff'], isNight, 5, 4);
-    const f3 = this._createFacadeMaterial('#312e59', ['#c4b5fd', '#fde68a', '#7dd3fc'], isNight, 4, 3);
+    const f1 = this._createFacadeMaterial('#172536', ['#f6d28b', '#cde0f5', '#dce9f7'], isNight, 8, 10);
+    const f2 = this._createFacadeMaterial('#1c2738', ['#f3cf86', '#b8d4f0', '#e8f0f8'], isNight, 10, 12);
+    const f3 = this._createFacadeMaterial('#20283a', ['#e6ecf5', '#f5c97a', '#9ec5eb'], isNight, 8, 8);
 
     this._addFlowerCluster(0, 0, [0xf43f5e, 0xfacc15, 0xf472b6], 12, 9.5, false);
     this._addFlowerCluster(24 * S, 8 * S, [0xfb7185, 0xfef08a, 0xc084fc], 8, 6.5, false);
@@ -1247,49 +1249,38 @@ export class MapManager {
   }
 
   _buildDenseSkyline(mapId, isNight = true) {
-    const palette = {
-      downtown:  [0x1e293b, 0x334155, 0x0f172a],
-      harbor:    [0x27303f, 0x3b4252, 0x1e2430],
-      coastal:   [0xcbd5e1, 0x94a3b8, 0xe2e8f0],
-      cyberpunk: [0x1a1033, 0x2e1065, 0x0f172a],
-      desert:    [0xb08968, 0x9c6644, 0x7f5539],
-      alpine:    [0x334155, 0x475569, 0x1e293b],
-    };
-    const cols = palette[mapId] || palette.downtown;
     const winPalette = mapId === 'cyberpunk'
       ? ['#e879f9', '#22d3ee', '#f472b6']
-      : (isNight ? ['#fde68a', '#93c5fd', '#bae6fd'] : ['#e0f2fe', '#f8fafc']);
-    const mat = this._createFacadeMaterial('#475569', winPalette, isNight, 4, 6);
-    mat.color.setHex(0xffffff);
+      : (isNight ? ['#f6d28b', '#cde0f5', '#dce9f7'] : ['#e0f2fe', '#f1f5f9']);
+    const baseHex = mapId === 'coastal' ? '#94a3b8' : (mapId === 'desert' ? '#8c6d4e' : (mapId === 'cyberpunk' ? '#17112e' : '#1b2636'));
+    const matTall = this._createFacadeMaterial(baseHex, winPalette, isNight, 8, 14);
+    const matMid = this._createFacadeMaterial(baseHex, winPalette, isNight, 8, 8);
+    const trimMat = this._trackMat(new THREE.MeshStandardMaterial({ color: mapId === 'coastal' ? 0xe2e8f0 : 0x334155, metalness: 0.5, roughness: 0.45 }));
+    const debris = mapId === 'cyberpunk' ? [0xe879f9, 0x22d3ee, 0x312e81] : [0x475569, 0x94a3b8, 0x1e293b];
 
-    const count = 160;
-    const geo = this._trackGeo(new THREE.BoxGeometry(1, 1, 1));
-    const inst = new THREE.InstancedMesh(geo, mat, count);
-    inst.receiveShadow = false;
-    inst.castShadow = false;
-    const dummy = new THREE.Object3D();
-    const color = new THREE.Color();
-
-    for (let i = 0; i < count; i++) {
-      const ring = i >= 80 ? 320 : 215;
-      const angle = ((i % 80) / 80) * Math.PI * 2 + (i >= 80 ? 0.04 : 0);
-      const jitter = ((i * 37) % 32) - 16;
-      const r = ring + jitter;
-      const x = Math.cos(angle) * r;
-      const z = Math.sin(angle) * r;
-      const w = 16 + ((i * 19) % 18);
-      const d = 16 + ((i * 23) % 18);
-      const h = (i >= 80 ? 48 : 30) + ((i * 41) % 78);
-      dummy.position.set(x, h * 0.5, z);
-      dummy.scale.set(w, h, d);
-      dummy.rotation.set(0, (i % 4) * 0.12, 0);
-      dummy.updateMatrix();
-      inst.setMatrixAt(i, dummy.matrix);
-      color.setHex(cols[i % cols.length]);
-      inst.setColorAt(i, color);
+    const ringCount = 40;
+    for (let i = 0; i < ringCount; i++) {
+      const isOuter = i % 2 === 1;
+      const angle = (i / ringCount) * Math.PI * 2 + 0.05;
+      const r = (isOuter ? 188 : 146) + ((i * 29) % 18) - 9;
+      const x = Math.round(Math.cos(angle) * r);
+      const z = Math.round(Math.sin(angle) * r);
+      const w = 16 + ((i * 13) % 12);
+      const d = 16 + ((i * 17) % 12);
+      const h = (isOuter ? 42 : 28) + ((i * 31) % 34);
+      this._addBox({
+        prefix: 'sky',
+        x, y: h * 0.5, z, w, h, d,
+        material: h >= 46 ? matTall : matMid,
+        cornice: true, corniceMat: trimMat,
+        rooftop: i % 3 === 0,
+        spire: i % 7 === 0,
+        type: h >= 52 ? 'skyscraper' : 'building',
+        hp: h >= 52 ? 95 : 70,
+        debrisColors: debris,
+        debrisCount: 10,
+        points: h >= 52 ? 220 : 150,
+      });
     }
-    inst.instanceMatrix.needsUpdate = true;
-    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-    this.mapGroup.add(inst);
   }
 }
