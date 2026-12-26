@@ -20,12 +20,12 @@ function seededRand(seed) {
 export class MapManager {
   constructor(scene, physicsWorld) {
     this.scene = scene; this.physicsWorld = physicsWorld;
-    this.mapGroup = new THREE.Group(); this.vehicleGroup = new THREE.Group(); this.skyGroup = new THREE.Group();
-    this.scene.add(this.mapGroup); this.scene.add(this.vehicleGroup); this.scene.add(this.skyGroup);
+    this.mapGroup = new THREE.Group(); this.vehicleGroup = new THREE.Group();
+    this.scene.add(this.mapGroup); this.scene.add(this.vehicleGroup);
     this.disposableGeometries = []; this.disposableMaterials = []; this.disposableTextures = [];
     this.vehicles = []; this.policeBars = []; this.bridgeZones = []; this.bridgeSurfaces = []; this.solidColliders = []; this.oceanMeshes = []; this.lampLights = []; this._glowTex = null;
     this.currentMapId = null; this.currentBlueprint = null; this._idSeq = 0; this._blinkTime = 0;
-    this._facadeCache = new Map(); this._grassTex = null; this._helipadTex = null; this._hazardTex = null; this._glowTex = null; this._sharedVeh = null;
+    this._facadeCache = new Map(); this._grassTex = null; this._helipadTex = null; this._hazardTex = null; this._sharedVeh = null;
   }
   _nextId(prefix) { this._idSeq += 1; return `${prefix}_${this._idSeq}`; }
   _trackGeo(g) { this.disposableGeometries.push(g); return g; }
@@ -460,6 +460,12 @@ export class MapManager {
         this._addStatic(this._trackGeo(new THREE.PlaneGeometry(r.w, r.d)), this._trackMat(new THREE.MeshStandardMaterial({ map: this._getGrassTexture(), roughness: 0.96 })), r.x, r.y, r.z, -Math.PI / 2);
       } else if (r.kind === 'cliff') {
         this._addStatic(this._trackGeo(new THREE.BoxGeometry(r.w, r.y + 4, r.d)), this._trackMat(new THREE.MeshStandardMaterial({ color: bp.palette.ground, roughness: 0.92 })), r.x, (r.y - 4) * 0.5, r.z);
+      } else if (r.kind === 'shallow_water') {
+        const swGeo = this._trackGeo(new THREE.PlaneGeometry(r.w, r.d, 24, 12)); swGeo.rotateX(-Math.PI / 2);
+        const swMesh = new THREE.Mesh(swGeo, this._trackMat(new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0e7490, emissiveIntensity: 0.22, roughness: 0.16, metalness: 0.35, transparent: true, opacity: 0.86 })));
+        swMesh.position.set(r.x, r.y, r.z); this.mapGroup.add(swMesh); this.oceanMeshes.push(swGeo);
+      } else if (r.kind === 'seawall') {
+        this._addStatic(this._trackGeo(new THREE.BoxGeometry(r.w, Math.max(0.8, (r.y ?? 0.6) + 1.2), r.d)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.78, metalness: 0.12 })), r.x, (r.y ?? 0.6) - 0.3, r.z);
       } else if (r.kind === 'runway') {
         this._addStatic(this._trackGeo(new THREE.BoxGeometry(r.w, 0.2, r.d)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.88 })), r.x, r.y, r.z);
       } else {
@@ -504,26 +510,6 @@ export class MapManager {
     v.driveSpeed = speed; this._resolveVehicleBuildingCollision(v); v.group.position.y = this._getSurfaceElevation(v.group.position.x, v.group.position.z, 0.22); v.group.rotation.set(0, v.driveHeading, 0);
     if (Math.abs(speed) > 14) for (let i = 0; i < this.vehicles.length; i++) { const o = this.vehicles[i]; if (o === v || o.destroyed || o.detached || o.kind === 'heli') continue; if (Math.hypot(o.group.position.x - v.group.position.x, o.group.position.z - v.group.position.z) < 7.2) this._detachVehicle(o, v.group.position, 18, Math.abs(speed) * 0.95); }
     return speed;
-  }
-  _resolveVehicleBuildingCollision(v) {
-    const vx = v.group.position.x, vz = v.group.position.z;
-    const vr = Math.max(v.size.x, v.size.z) * 0.42;
-    for (const s of this.physicsWorld.structures.values()) {
-      if (s.destroyed || s.type === 'bridge') continue;
-      const minX = s.position.x - s.size.x * 0.5 - vr;
-      const maxX = s.position.x + s.size.x * 0.5 + vr;
-      const minZ = s.position.z - s.size.z * 0.5 - vr;
-      const maxZ = s.position.z + s.size.z * 0.5 + vr;
-      if (vx > minX && vx < maxX && vz > minZ && vz < maxZ) {
-        const dxL = vx - minX, dxR = maxX - vx, dzT = vz - minZ, dzB = maxZ - vz;
-        const m = Math.min(dxL, dxR, dzT, dzB);
-        if (m === dxL) v.group.position.x = minX;
-        else if (m === dxR) v.group.position.x = maxX;
-        else if (m === dzT) v.group.position.z = minZ;
-        else v.group.position.z = maxZ;
-        v.driveSpeed = (v.driveSpeed || 0) * -0.22;
-      }
-    }
   }
   _detachVehicle(v, origin, radius, force) {
     if (!v.detached) {
@@ -571,7 +557,6 @@ export class MapManager {
   clearMap() {
     while (this.mapGroup.children.length) this.mapGroup.remove(this.mapGroup.children[0]);
     while (this.vehicleGroup.children.length) this.vehicleGroup.remove(this.vehicleGroup.children[0]);
-    while (this.skyGroup.children.length) this.skyGroup.remove(this.skyGroup.children[0]);
     this.vehicles.forEach((v) => { if (v.body) this.physicsWorld.world.removeBody(v.body); });
     this.vehicles = []; this.policeBars = []; this.bridgeZones = []; this.bridgeSurfaces = []; this.solidColliders = []; this.oceanMeshes = []; this.lampLights = [];
     this.disposableGeometries.forEach((g) => g.dispose()); this.disposableGeometries = [];
@@ -580,5 +565,5 @@ export class MapManager {
     this._facadeCache.clear(); this._grassTex = null; this._helipadTex = null; this._hazardTex = null; this._glowTex = null; this._sharedVeh = null;
     this.physicsWorld.clearStructures();
   }
-  dispose() { this.clearMap(); this.scene.remove(this.mapGroup); this.scene.remove(this.vehicleGroup); this.scene.remove(this.skyGroup); }
+  dispose() { this.clearMap(); this.scene.remove(this.mapGroup); this.scene.remove(this.vehicleGroup); }
 }

@@ -12,6 +12,7 @@ export function Minimap({ blueprint }) {
     ctx.fillRect(0, 0, size, size);
     for (const r of blueprint.terrain || []) {
       ctx.fillStyle = r.kind === 'water' ? '#' + (blueprint.palette.water >>> 0).toString(16).padStart(6, '0')
+        : r.kind === 'shallow_water' ? '#06b6d4' : r.kind === 'seawall' ? '#94a3b8'
         : r.kind === 'park' ? '#2d5a27' : r.kind === 'beach' ? '#e6c994' : r.kind === 'runway' ? '#27272a' : r.kind === 'cliff' ? '#475569' : '#64748b';
       ctx.fillRect(toPx(r.x - r.w * 0.5), toPx(r.z - r.d * 0.5), r.w * scale, r.d * scale);
     }

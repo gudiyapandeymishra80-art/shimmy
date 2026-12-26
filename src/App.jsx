@@ -162,7 +162,9 @@ export default function App() {
       sunLight.intensity = preset.sunIntensity;
     };
     applyLighting(mapManager.loadMap('downtown'));
-    npcSystem.populateForMap(mapManager.getMinimapBlueprint(), mapManager);
+    const initBp = mapManager.getMinimapBlueprint();
+    setMinimapBp(initBp);
+    npcSystem.populateForMap(initBp, mapManager);
     setStats(physicsWorld.getDestructionStats());
 
     const weaponSystem = new WeaponSystem(scene, physicsWorld, mapManager, npcSystem, soundSynth, {
@@ -216,9 +218,7 @@ export default function App() {
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onOrientation);
 
-    engineRef.current = { mapManager, physicsWorld, weaponSystem, cameraCtrl,
-      fpsCtrl,
-      atmosphere, soundSynth, applyLighting };
+    engineRef.current = { mapManager, physicsWorld, npcSystem, weaponSystem, cameraCtrl, fpsCtrl, atmosphere, soundSynth, applyLighting };
 
     let animId = 0, last = performance.now(), hudTick = 0;
     const animate = (now) => {
@@ -307,7 +307,9 @@ export default function App() {
     if (!e) return;
     e.weaponSystem.clearEffects();
     const preset = e.mapManager.loadMap(id);
-    e.npcSystem?.populateForMap(e.mapManager.getMinimapBlueprint(), e.mapManager);
+    const nextBp = e.mapManager.getMinimapBlueprint();
+    setMinimapBp(nextBp);
+    e.npcSystem?.populateForMap(nextBp, e.mapManager);
     e.applyLighting(preset);
     e.cameraCtrl.resetView();
     setActiveMap(preset.id);
@@ -344,7 +346,7 @@ export default function App() {
     const eng = engineRef.current;
     if (!eng?.fpsCtrl?.enabled || !eng?.weaponSystem) return;
     const raycaster = new THREE.Raycaster();
-    eng.fpsCtrl.getAimRay(raycaster);
+    eng.fpsCtrl.getCrosshairRay(raycaster);
     const targets = eng.mapManager?.mapGroup ? eng.mapManager.mapGroup.children : [];
     const hits = raycaster.intersectObjects(targets, true).filter((h) => h.object.visible);
     let targetPoint;
