@@ -607,8 +607,6 @@ export class MapManager {
         this._addStatic(this._trackGeo(new THREE.BoxGeometry(r.w, 0.25, r.d)), this._trackMat(new THREE.MeshStandardMaterial({ color: r.kind === 'beach' ? 0xf5deb3 : r.kind === 'concrete' ? 0x64748b : bp.palette.plaza, roughness: 0.9 })), r.x, r.y, r.z);
       }
     });
-    const roadBaseColor = new THREE.Color(bp.palette.road);
-    if (bp.isNight) roadBaseColor.lerp(new THREE.Color(0x64748b), 0.48);
     const roadCol = new THREE.Color(bp.palette.road);
     if (bp.isNight) roadCol.lerp(new THREE.Color(0x64748b), 0.5);
     const roadMat = this._trackMat(new THREE.MeshStandardMaterial({
