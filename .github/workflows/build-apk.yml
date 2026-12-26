@@ -33,6 +33,18 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Restore persistent debug keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            mkdir -p ~/.android
+            echo "$KEYSTORE_B64" | base64 --decode > ~/.android/debug.keystore
+            echo "Restored persistent signing keystore."
+          else
+            echo "::warning::ANDROID_DEBUG_KEYSTORE_B64 secret not set; falling back to ephemeral debug keystore."
+          fi
+
       - name: Cache Gradle packages
         uses: actions/cache@v4
         with:
@@ -55,6 +67,11 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
+
+      - name: Bump versionCode & versionName
+        run: |
+          sed -i "s/versionCode [0-9]\+/versionCode ${{ github.run_number }}/g" android/app/build.gradle
+          sed -i "s/versionName \"[^\"]*\"/versionName \"1.0.${{ github.run_number }}\"/g" android/app/build.gradle
 
       - name: Grant execute permission to gradlew
         run: chmod +x android/gradlew
