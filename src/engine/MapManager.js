@@ -210,10 +210,9 @@ export class MapManager {
     return tex;
   }
 
-  _createFacadeMaterial(baseColor, winColors, isNight, cols = 4, rows = 4, accentStrip = null) {
-    const w = 512, h = 512;
+  _createFacadeMaterial(baseColor, winColors, isNight, cols = 6, rows = 8, accentStrip = null) {
+    const w = 1024, h = 1024;
     const rand = seededRand(baseColor.charCodeAt(1) * 997 + cols * 71 + rows * 37 + (isNight ? 5 : 13));
-
     const cBase = document.createElement('canvas'); cBase.width = w; cBase.height = h;
     const bCtx = cBase.getContext('2d');
     const cEm = document.createElement('canvas'); cEm.width = w; cEm.height = h;
@@ -223,122 +222,99 @@ export class MapManager {
 
     bCtx.fillStyle = baseColor; bCtx.fillRect(0, 0, w, h);
     eCtx.fillStyle = '#000000'; eCtx.fillRect(0, 0, w, h);
-    rCtx.fillStyle = '#cfcfcf'; rCtx.fillRect(0, 0, w, h);
+    rCtx.fillStyle = '#dcdcdc'; rCtx.fillRect(0, 0, w, h);
 
-    const grad = bCtx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0.0, 'rgba(255,255,255,0.08)');
-    grad.addColorStop(0.75, 'rgba(0,0,0,0.0)');
-    grad.addColorStop(1.0, 'rgba(0,0,0,0.28)');
-    bCtx.fillStyle = grad;
-    bCtx.fillRect(0, 0, w, h);
+    const wallGrad = bCtx.createLinearGradient(0, 0, 0, h);
+    wallGrad.addColorStop(0.0, 'rgba(255,255,255,0.10)');
+    wallGrad.addColorStop(0.7, 'rgba(0,0,0,0.0)');
+    wallGrad.addColorStop(1.0, 'rgba(0,0,0,0.34)');
+    bCtx.fillStyle = wallGrad; bCtx.fillRect(0, 0, w, h);
 
-    for (let i = 0; i < 900; i++) {
+    for (let i = 0; i < 1800; i++) {
       const gx = rand() * w, gy = rand() * h;
       const v = rand() > 0.5 ? 255 : 0;
-      bCtx.fillStyle = `rgba(${v},${v},${v},${0.02 + rand() * 0.03})`;
-      bCtx.fillRect(gx, gy, 2, 2);
+      bCtx.fillStyle = `rgba(${v},${v},${v},${0.02 + rand() * 0.035})`;
+      bCtx.fillRect(gx, gy, 3, 3);
     }
 
-    const cellW = w / cols;
-    const cellH = h / rows;
-
+    const cellW = w / cols, cellH = h / rows;
     for (let r = 0; r < rows; r++) {
       const ry = r * cellH;
-      bCtx.fillStyle = 'rgba(0,0,0,0.26)'; bCtx.fillRect(0, ry, w, 4);
-      bCtx.fillStyle = 'rgba(255,255,255,0.09)'; bCtx.fillRect(0, ry + 4, w, 2);
+      bCtx.fillStyle = 'rgba(0,0,0,0.32)'; bCtx.fillRect(0, ry, w, 7);
+      bCtx.fillStyle = 'rgba(255,255,255,0.11)'; bCtx.fillRect(0, ry + 7, w, 3);
+      bCtx.fillStyle = 'rgba(0,0,0,0.16)'; bCtx.fillRect(0, ry + cellH - 5, w, 5);
     }
     for (let c = 0; c <= cols; c++) {
       const cx = c * cellW;
-      bCtx.fillStyle = 'rgba(255,255,255,0.06)'; bCtx.fillRect(cx - 2, 0, 2, h);
-      bCtx.fillStyle = 'rgba(0,0,0,0.2)'; bCtx.fillRect(cx, 0, 2, h);
+      bCtx.fillStyle = 'rgba(255,255,255,0.08)'; bCtx.fillRect(cx - 4, 0, 4, h);
+      bCtx.fillStyle = 'rgba(0,0,0,0.28)'; bCtx.fillRect(cx, 0, 5, h);
     }
 
     for (let r = 0; r < rows; r++) {
-      const floorWarmBias = rand() > 0.55;
+      const floorLitBias = rand() > 0.58;
       for (let c = 0; c < cols; c++) {
-        const padX = Math.max(3, Math.round(cellW * 0.11));
-        const padY = Math.max(4, Math.round(cellH * 0.16));
+        const padX = Math.max(6, Math.round(cellW * 0.13));
+        const padY = Math.max(8, Math.round(cellH * 0.17));
         const px = Math.round(c * cellW + padX);
         const py = Math.round(r * cellH + padY);
         const pw = Math.round(cellW - padX * 2);
         const ph = Math.round(cellH - padY * 2);
 
-        bCtx.fillStyle = 'rgba(0,0,0,0.48)';
-        bCtx.fillRect(px - 2, py - 2, pw + 4, ph + 4);
-        bCtx.fillStyle = 'rgba(255,255,255,0.12)';
-        bCtx.fillRect(px - 2, py + ph + 2, pw + 4, 2);
+        bCtx.fillStyle = 'rgba(0,0,0,0.55)'; bCtx.fillRect(px - 3, py - 4, pw + 6, ph + 7);
+        bCtx.fillStyle = 'rgba(255,255,255,0.24)'; bCtx.fillRect(px - 4, py + ph + 1, pw + 8, 5);
 
-        rCtx.fillStyle = '#242424';
-        rCtx.fillRect(px, py, pw, ph);
+        const lit = rand() < (isNight ? (floorLitBias ? 0.54 : 0.24) : 0.0);
+        if (lit) {
+          const wCol = winColors[Math.floor(rand() * winColors.length)];
+          const iGrad = bCtx.createLinearGradient(px, py, px, py + ph);
+          iGrad.addColorStop(0.0, wCol); iGrad.addColorStop(0.65, wCol); iGrad.addColorStop(1.0, 'rgba(15,23,42,0.72)');
+          bCtx.fillStyle = iGrad; bCtx.fillRect(px, py, pw, ph);
 
-        const litRoll = rand();
-        const isLit = isNight ? litRoll > 0.30 : litRoll > 0.72;
-        const wc = floorWarmBias && rand() > 0.35
-          ? winColors[0]
-          : winColors[Math.floor(rand() * winColors.length)];
+          const eGrad = eCtx.createLinearGradient(px, py, px, py + ph);
+          eGrad.addColorStop(0.0, wCol); eGrad.addColorStop(0.75, wCol); eGrad.addColorStop(1.0, '#1e293b');
+          eCtx.fillStyle = eGrad; eCtx.fillRect(px + 2, py + 2, pw - 4, ph - 4);
 
-        if (isLit) {
-          const wGrad = bCtx.createLinearGradient(0, py, 0, py + ph);
-          wGrad.addColorStop(0, wc);
-          wGrad.addColorStop(1, '#1e293b');
-          bCtx.fillStyle = wGrad;
-          bCtx.fillRect(px, py, pw, ph);
-
-          eCtx.fillStyle = wc;
-          eCtx.globalAlpha = 0.55 + rand() * 0.45;
-          eCtx.fillRect(px, py, pw, ph);
-          eCtx.globalAlpha = 1.0;
-
-          if (rand() > 0.62) {
-            const bh = ph * (0.25 + rand() * 0.35);
-            bCtx.fillStyle = 'rgba(15,23,42,0.52)';
-            bCtx.fillRect(px, py, pw, bh);
-            eCtx.fillStyle = 'rgba(0,0,0,0.62)';
-            eCtx.fillRect(px, py, pw, bh);
+          if (rand() < 0.45) {
+            const blindsH = Math.round(ph * (0.28 + rand() * 0.34));
+            bCtx.fillStyle = 'rgba(15,23,42,0.45)'; eCtx.fillStyle = '#090d16';
+            for (let by = py; by < py + blindsH; by += 6) {
+              bCtx.fillRect(px, by, pw, 2); eCtx.fillRect(px, by, pw, 2);
+            }
           }
         } else {
-          const gGrad = bCtx.createLinearGradient(px, py, px + pw, py + ph);
-          gGrad.addColorStop(0, isNight ? '#1e293b' : '#475569');
-          gGrad.addColorStop(0.48, isNight ? '#0f172a' : '#334155');
-          gGrad.addColorStop(0.55, isNight ? '#1d2e47' : '#64748b');
-          gGrad.addColorStop(1, isNight ? '#090e1a' : '#1e293b');
-          bCtx.fillStyle = gGrad;
-          bCtx.fillRect(px, py, pw, ph);
+          const gGrad = bCtx.createLinearGradient(px, py, px, py + ph);
+          if (isNight) {
+            gGrad.addColorStop(0.0, '#1c2c46'); gGrad.addColorStop(0.55, '#0f1829'); gGrad.addColorStop(1.0, '#070b14');
+          } else {
+            gGrad.addColorStop(0.0, '#7cb4e8'); gGrad.addColorStop(0.45, '#3b6a96'); gGrad.addColorStop(1.0, '#1b3654');
+          }
+          bCtx.fillStyle = gGrad; bCtx.fillRect(px, py, pw, ph);
+          bCtx.fillStyle = isNight ? 'rgba(148,184,235,0.08)' : 'rgba(255,255,255,0.22)';
+          bCtx.beginPath();
+          bCtx.moveTo(px + pw * 0.15, py); bCtx.lineTo(px + pw * 0.48, py);
+          bCtx.lineTo(px + pw * 0.12, py + ph); bCtx.lineTo(px, py + ph);
+          bCtx.closePath(); bCtx.fill();
         }
 
-        if (pw >= 22) {
-          const mx = Math.round(px + pw * 0.5 - 1);
-          bCtx.fillStyle = 'rgba(15,23,42,0.72)';
-          bCtx.fillRect(mx, py, 2, ph);
-          eCtx.fillStyle = '#000000';
-          eCtx.fillRect(mx, py, 2, ph);
-          rCtx.fillStyle = '#a0a0a0';
-          rCtx.fillRect(mx, py, 2, ph);
-        }
+        bCtx.fillStyle = 'rgba(0,0,0,0.42)'; bCtx.fillRect(px, py, pw, 6); bCtx.fillRect(px, py, 4, ph);
+        bCtx.fillStyle = 'rgba(10,15,28,0.65)'; bCtx.fillRect(px + Math.round(pw * 0.5) - 1, py, 3, ph);
+        eCtx.fillStyle = '#000000'; eCtx.fillRect(px + Math.round(pw * 0.5) - 1, py, 3, ph);
+        rCtx.fillStyle = '#1f1f1f'; rCtx.fillRect(px, py, pw, ph);
       }
     }
 
     if (accentStrip) {
-      bCtx.fillStyle = accentStrip; bCtx.fillRect(0, h - 10, w, 6);
-      eCtx.fillStyle = accentStrip; eCtx.fillRect(0, h - 10, w, 6);
-      bCtx.fillStyle = accentStrip; bCtx.fillRect(0, 4, w, 3);
-      eCtx.fillStyle = accentStrip; eCtx.fillRect(0, 4, w, 3);
+      bCtx.fillStyle = accentStrip; bCtx.fillRect(0, 0, w, 12);
+      if (isNight) { eCtx.fillStyle = accentStrip; eCtx.fillRect(0, 0, w, 12); }
     }
 
-    const map = this._trackTex(new THREE.CanvasTexture(cBase));
-    map.colorSpace = THREE.SRGBColorSpace;
-    const emissiveMap = this._trackTex(new THREE.CanvasTexture(cEm));
-    emissiveMap.colorSpace = THREE.SRGBColorSpace;
-    const roughnessMap = this._trackTex(new THREE.CanvasTexture(cRough));
-
+    const baseTex = this._trackTex(new THREE.CanvasTexture(cBase)); baseTex.colorSpace = THREE.SRGBColorSpace; baseTex.anisotropy = 4;
+    const emTex = this._trackTex(new THREE.CanvasTexture(cEm)); emTex.colorSpace = THREE.SRGBColorSpace; emTex.anisotropy = 4;
+    const roughTex = this._trackTex(new THREE.CanvasTexture(cRough));
     return this._trackMat(new THREE.MeshStandardMaterial({
-      map,
-      emissive: new THREE.Color(0xffffff),
-      emissiveMap,
-      emissiveIntensity: isNight ? 0.72 : 0.18,
-      roughness: 1.0,
-      roughnessMap,
-      metalness: 0.42,
+      map: baseTex, emissiveMap: emTex,
+      emissive: isNight ? 0xffffff : 0x000000, emissiveIntensity: isNight ? 0.58 : 0.0,
+      roughnessMap: roughTex, roughness: 1.0, metalness: isNight ? 0.28 : 0.42,
     }));
   }
 
@@ -1012,11 +988,13 @@ export class MapManager {
   }
 
   _buildCoastal() {
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(2200, 620)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.95 })), 0, 0, -105, -Math.PI / 2);
-    const oGeo = this._trackGeo(new THREE.PlaneGeometry(2200, 900, 48, 24)); oGeo.rotateX(-Math.PI / 2);
-    const ocean = new THREE.Mesh(oGeo, this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.2, metalness: 0.35, flatShading: true })));
-    ocean.position.set(0, -0.35, 165); this.mapGroup.add(ocean); this.oceanGeo = oGeo;
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(2200, 4.5)), this._trackMat(new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.85 })), 0, 0.08, 12, -Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(2200, 1110)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0xf5deb3, roughness: 0.94 })), 0, 0, -545, -Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(2200, 18)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0xd6b782, roughness: 0.45, metalness: 0.08 })), 0, 0.02, 2, -Math.PI / 2);
+    const oGeo = this._trackGeo(new THREE.PlaneGeometry(2200, 1100, 64, 32)); oGeo.rotateX(-Math.PI / 2);
+    const ocean = new THREE.Mesh(oGeo, this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x033857, emissiveIntensity: 0.32, roughness: 0.14, metalness: 0.55, flatShading: false })));
+    ocean.position.set(0, -0.15, 558); this.mapGroup.add(ocean); this.oceanGeo = oGeo;
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(2200, 5.5)), this._trackMat(new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.82 })), 0, 0.12, 10.5, -Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(2200, 3.2)), this._trackMat(new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.48 })), 0, 0.10, 17.0, -Math.PI / 2);
 
     const roadMat = this._trackMat(new THREE.MeshStandardMaterial({ map: this._getAsphaltTexture('#475569'), roughness: 0.86 }));
     this._addStatic(this._trackGeo(new THREE.BoxGeometry(760, 0.08, 12)), roadMat, 0, 0.05, -24);
@@ -1335,38 +1313,50 @@ export class MapManager {
   }
 
   _buildDenseSkyline(mapId, isNight = true) {
-    const winPalette = mapId === 'cyberpunk'
-      ? ['#e879f9', '#22d3ee', '#f472b6']
-      : (isNight ? ['#f6d28b', '#cde0f5', '#dce9f7'] : ['#e0f2fe', '#f1f5f9']);
-    const baseHex = mapId === 'coastal' ? '#94a3b8' : (mapId === 'desert' ? '#8c6d4e' : (mapId === 'cyberpunk' ? '#17112e' : '#1b2636'));
-    const matTall = this._createFacadeMaterial(baseHex, winPalette, isNight, 8, 14);
-    const matMid = this._createFacadeMaterial(baseHex, winPalette, isNight, 8, 8);
-    const trimMat = this._trackMat(new THREE.MeshStandardMaterial({ color: mapId === 'coastal' ? 0xe2e8f0 : 0x334155, metalness: 0.5, roughness: 0.45 }));
-    const debris = mapId === 'cyberpunk' ? [0xe879f9, 0x22d3ee, 0x312e81] : [0x475569, 0x94a3b8, 0x1e293b];
+    const isCoastal = mapId === 'coastal';
+    const isCyber = mapId === 'cyberpunk';
+    const isDesert = mapId === 'desert';
+    const winWarm = isCyber ? ['#e879f9', '#22d3ee', '#f472b6'] : (isNight ? ['#f5c97a', '#fde68a', '#dce9f7'] : ['#e0f2fe', '#f8fafc']);
+    const winCool = isCyber ? ['#38bdf8', '#a78bfa', '#f472b6'] : (isNight ? ['#b8d8f8', '#93c5fd', '#e2e8f0'] : ['#bae6fd', '#e0f2fe']);
+    const matGlassDark = this._createFacadeMaterial(isCoastal ? '#475569' : (isCyber ? '#14102b' : '#162130'), winCool, isNight, 6, 10);
+    const matGlassWarm = this._createFacadeMaterial(isDesert ? '#7c5d41' : (isCoastal ? '#f1f5f9' : '#242b38'), winWarm, isNight, 6, 8);
+    const matStone     = this._createFacadeMaterial(isCoastal ? '#e2e8f0' : (isDesert ? '#c29b72' : '#3d4554'), winWarm, isNight, 5, 6);
+    const matTerra     = this._createFacadeMaterial(isCoastal ? '#fda4af' : (isDesert ? '#b46947' : '#523438'), winWarm, isNight, 4, 5);
+    const facades = [matGlassDark, matGlassWarm, matStone, matTerra];
+    const trimDark = this._trackMat(new THREE.MeshStandardMaterial({ color: isCoastal ? 0xf8fafc : 0x334155, metalness: 0.48, roughness: 0.42 }));
+    const trimAccent = this._trackMat(new THREE.MeshStandardMaterial({ color: isCyber ? 0x22d3ee : (isCoastal ? 0x0ea5e9 : 0x64748b), metalness: 0.6, roughness: 0.35 }));
+    const debris = isCyber ? [0xe879f9, 0x22d3ee, 0x312e81] : [0x475569, 0x94a3b8, 0x1e293b];
 
-    const ringCount = 40;
+    const ringCount = 42;
     for (let i = 0; i < ringCount; i++) {
       const isOuter = i % 2 === 1;
       const angle = (i / ringCount) * Math.PI * 2 + 0.05;
-      const r = (isOuter ? 188 : 146) + ((i * 29) % 18) - 9;
+      const r = (isOuter ? 188 : 146) + ((i * 29) % 20) - 10;
       const x = Math.round(Math.cos(angle) * r);
       const z = Math.round(Math.sin(angle) * r);
-      const w = 16 + ((i * 13) % 12);
-      const d = 16 + ((i * 17) % 12);
-      const h = (isOuter ? 42 : 28) + ((i * 31) % 34);
-      this._addBox({
-        prefix: 'sky',
-        x, y: h * 0.5, z, w, h, d,
-        material: h >= 46 ? matTall : matMid,
-        cornice: true, corniceMat: trimMat,
-        rooftop: i % 3 === 0,
-        spire: i % 7 === 0,
-        type: h >= 52 ? 'skyscraper' : 'building',
-        hp: h >= 52 ? 95 : 70,
-        debrisColors: debris,
-        debrisCount: 10,
-        points: h >= 52 ? 220 : 150,
-      });
+      if (isCoastal && z > -24) continue;
+
+      const arch = i % 5;
+      const mat = facades[i % facades.length];
+      if (arch === 0) {
+        const baseH = 26 + ((i * 17) % 14), topH = 22 + ((i * 13) % 16);
+        const base = this._addBox({ prefix: 'sky', x, y: baseH * 0.5, z, w: 22, h: baseH, d: 22, material: matGlassDark, cornice: true, corniceMat: trimDark, isBase: true, pilasters: true, type: 'skyscraper', hp: 85, debrisColors: debris, debrisCount: 10, points: 180 });
+        this._addBox({ prefix: 'sky', x, y: baseH + topH * 0.5, z, w: 14, h: topH, d: 14, material: matGlassWarm, cornice: true, corniceMat: trimAccent, rooftop: true, spire: true, supportedBy: base, type: 'skyscraper', hp: 65, debrisColors: debris, debrisCount: 8, points: 180 });
+      } else if (arch === 1) {
+        const h = 28 + ((i * 23) % 22);
+        const cyl = this._addCyl({ prefix: 'sky', x, y: h * 0.5, z, rTop: 7.5, rBot: 9.2, h, material: matStone, type: 'skyscraper', hp: 78, debrisColors: debris, debrisCount: 8, points: 170 });
+        this._addDome({ prefix: 'sky', x, y: h, z, r: 7.2, material: trimAccent, supportedBy: cyl });
+      } else if (arch === 2) {
+        const w = 24 + (i % 6), d = 14 + (i % 4), h = 20 + ((i * 11) % 12);
+        this._addBox({ prefix: 'sky', x, y: h * 0.5, z, w, h, d, material: matTerra, cornice: true, corniceMat: trimDark, rooftop: true, type: 'building', hp: 60, debrisColors: debris, debrisCount: 8, points: 140 });
+      } else if (arch === 3) {
+        const h = 36 + ((i * 19) % 20);
+        this._addBox({ prefix: 'sky', x, y: h * 0.5, z, w: 18, h, d: 18, material: mat, cornice: true, corniceMat: trimAccent, rooftop: true, helipad: true, type: 'skyscraper', hp: 85, debrisColors: debris, debrisCount: 10, points: 200 });
+      } else {
+        const h = 34 + ((i * 15) % 24);
+        const s1 = this._addBox({ prefix: 'sky', x, y: h * 0.5, z, w: 20, h, d: 12, material: matGlassDark, cornice: true, corniceMat: trimDark, isBase: true, type: 'skyscraper', hp: 80, debrisColors: debris, debrisCount: 9, points: 180 });
+        this._addBox({ prefix: 'sky', x: x + (i % 2 === 0 ? 5 : -5), y: h + 7, z, w: 12, h: 14, d: 15, material: matGlassWarm, cornice: true, corniceMat: trimAccent, spire: i % 10 === 4, supportedBy: s1, type: 'skyscraper', hp: 50, debrisColors: debris, debrisCount: 7, points: 140 });
+      }
     }
   }
 }

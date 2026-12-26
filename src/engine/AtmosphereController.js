@@ -1,28 +1,40 @@
 import * as THREE from 'three';
 
 const SKY_KEYS = [
-  { h: 0,    bg: 0x050914, fog: 0x080f20, sun: 0x7aa2f7, hemiSky: 0x1d2b4a, hemiGnd: 0x0b1020, ray: 0.0,  sunI: 0.55, hemiI: 0.45, hazeBase: 0.0018, cloud: 0x1e293b, cloudEm: 0x090f1d },
-  { h: 5,    bg: 0x0e1830, fog: 0x16223c, sun: 0x8ea9e6, hemiSky: 0x2c3f6b, hemiGnd: 0x141824, ray: 0.14, sunI: 0.78, hemiI: 0.52, hazeBase: 0.0020, cloud: 0x334155, cloudEm: 0x0f172a },
-  { h: 6.5,  bg: 0xef9a6b, fog: 0xf4b183, sun: 0xffb370, hemiSky: 0xffcfa3, hemiGnd: 0x3b2f35, ray: 0.9,  sunI: 2.35, hemiI: 0.65, hazeBase: 0.0022, cloud: 0xffe0c4, cloudEm: 0xf59e6b },
-  { h: 9,    bg: 0x6ab4f5, fog: 0x9fd0fa, sun: 0xfff0d4, hemiSky: 0xaed8ff, hemiGnd: 0x454f5b, ray: 0.7,  sunI: 2.85, hemiI: 0.78, hazeBase: 0.0013, cloud: 0xffffff, cloudEm: 0xdbeafe },
-  { h: 12,   bg: 0x5aa9f0, fog: 0x9dcdf7, sun: 0xfff7e8, hemiSky: 0xbfe2ff, hemiGnd: 0x47505c, ray: 0.58, sunI: 3.1,  hemiI: 0.85, hazeBase: 0.0011, cloud: 0xffffff, cloudEm: 0xe0f2fe },
-  { h: 16,   bg: 0x72b0ea, fog: 0xb7d4ec, sun: 0xffe4bd, hemiSky: 0xc2d8ee, hemiGnd: 0x4b4a46, ray: 0.8,  sunI: 2.75, hemiI: 0.74, hazeBase: 0.0015, cloud: 0xfff4e6, cloudEm: 0xfed7aa },
-  { h: 18,   bg: 0xd96e4a, fog: 0xe39468, sun: 0xff9452, hemiSky: 0xffb085, hemiGnd: 0x32232c, ray: 0.95, sunI: 2.45, hemiI: 0.58, hazeBase: 0.0021, cloud: 0xffd1b0, cloudEm: 0xea6d44 },
-  { h: 19.5, bg: 0x2b244d, fog: 0x3a2f5c, sun: 0xff7b66, hemiSky: 0x564682, hemiGnd: 0x161423, ray: 0.25, sunI: 1.05, hemiI: 0.48, hazeBase: 0.0019, cloud: 0x8e6b9e, cloudEm: 0x3b2854 },
-  { h: 21.5, bg: 0x070d1c, fog: 0x0b1429, sun: 0x7aa2f7, hemiSky: 0x1e2e52, hemiGnd: 0x0b1020, ray: 0.0,  sunI: 0.6,  hemiI: 0.45, hazeBase: 0.0018, cloud: 0x1e293b, cloudEm: 0x090f1d },
-  { h: 24,   bg: 0x050914, fog: 0x080f20, sun: 0x7aa2f7, hemiSky: 0x1d2b4a, hemiGnd: 0x0b1020, ray: 0.0,  sunI: 0.55, hemiI: 0.45, hazeBase: 0.0018, cloud: 0x1e293b, cloudEm: 0x090f1d },
+  { h: 0,    bg: 0x050a18, fog: 0x0a1428, sun: 0x8fb4ff, rim: 0x3b82f6, hemiSky: 0x263a66, hemiGnd: 0x0a0f1d, ray: 0.22, sunI: 0.72, hemiI: 0.56, hazeBase: 0.0017, cloud: 0x25334d, cloudEm: 0x0b1326, moonOp: 1.0, sunOp: 0.0 },
+  { h: 5,    bg: 0x0f1c38, fog: 0x1c2b4a, sun: 0x99b8ff, rim: 0x60a5fa, hemiSky: 0x364f80, hemiGnd: 0x141a29, ray: 0.28, sunI: 0.92, hemiI: 0.60, hazeBase: 0.0019, cloud: 0x3b4c6b, cloudEm: 0x121d36, moonOp: 0.75, sunOp: 0.2 },
+  { h: 6.5,  bg: 0xe89061, fog: 0xf4b384, sun: 0xffb978, rim: 0xfb923c, hemiSky: 0xffcfa3, hemiGnd: 0x3c2e34, ray: 0.95, sunI: 2.5,  hemiI: 0.72, hazeBase: 0.0021, cloud: 0xffead4, cloudEm: 0xf59e6b, moonOp: 0.0, sunOp: 1.0 },
+  { h: 9,    bg: 0x5caaf2, fog: 0xaad4fa, sun: 0xfff3db, rim: 0x7dd3fc, hemiSky: 0xbae0ff, hemiGnd: 0x485260, ray: 0.68, sunI: 2.95, hemiI: 0.85, hazeBase: 0.0012, cloud: 0xffffff, cloudEm: 0xe0f2fe, moonOp: 0.0, sunOp: 1.0 },
+  { h: 12,   bg: 0x4fa0ec, fog: 0xa4d1f9, sun: 0xfff9ed, rim: 0x93c5fd, hemiSky: 0xc5e4ff, hemiGnd: 0x4a5462, ray: 0.56, sunI: 3.15, hemiI: 0.90, hazeBase: 0.0011, cloud: 0xffffff, cloudEm: 0xeef6ff, moonOp: 0.0, sunOp: 1.0 },
+  { h: 16,   bg: 0x6caae6, fog: 0xc2d8ed, sun: 0xffe4bd, rim: 0xfcd34d, hemiSky: 0xc7dcef, hemiGnd: 0x4f4b44, ray: 0.82, sunI: 2.8,  hemiI: 0.80, hazeBase: 0.0015, cloud: 0xfff5e8, cloudEm: 0xfed7aa, moonOp: 0.0, sunOp: 1.0 },
+  { h: 18,   bg: 0xd46744, fog: 0xe6956a, sun: 0xff9452, rim: 0xf97316, hemiSky: 0xffb388, hemiGnd: 0x32222c, ray: 1.0,  sunI: 2.55, hemiI: 0.64, hazeBase: 0.0020, cloud: 0xffd6b8, cloudEm: 0xea6d44, moonOp: 0.15, sunOp: 1.0 },
+  { h: 19.5, bg: 0x262148, fog: 0x3a2f5e, sun: 0xff816b, rim: 0x818cf8, hemiSky: 0x5c4c8a, hemiGnd: 0x161423, ray: 0.36, sunI: 1.15, hemiI: 0.54, hazeBase: 0.0018, cloud: 0x7b638f, cloudEm: 0x2e2144, moonOp: 0.72, sunOp: 0.25 },
+  { h: 21.5, bg: 0x070d1e, fog: 0x0c162c, sun: 0x8fb4ff, rim: 0x3b82f6, hemiSky: 0x24365e, hemiGnd: 0x0a0f1d, ray: 0.24, sunI: 0.74, hemiI: 0.55, hazeBase: 0.0017, cloud: 0x25334d, cloudEm: 0x0b1326, moonOp: 1.0, sunOp: 0.0 },
+  { h: 24,   bg: 0x050a18, fog: 0x0a1428, sun: 0x8fb4ff, rim: 0x3b82f6, hemiSky: 0x263a66, hemiGnd: 0x0a0f1d, ray: 0.22, sunI: 0.72, hemiI: 0.56, hazeBase: 0.0017, cloud: 0x25334d, cloudEm: 0x0b1326, moonOp: 1.0, sunOp: 0.0 },
 ];
 
 function createRayTexture() {
   const canvas = document.createElement('canvas');
-  canvas.width = 64; canvas.height = 192;
+  canvas.width = 96;
+  canvas.height = 256;
   const ctx = canvas.getContext('2d');
-  const grad = ctx.createLinearGradient(0, 0, 0, 192);
-  grad.addColorStop(0.0, 'rgba(255, 240, 200, 0.45)');
-  grad.addColorStop(0.4, 'rgba(255, 224, 168, 0.18)');
-  grad.addColorStop(1.0, 'rgba(255, 210, 145, 0.0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 64, 192);
+  const hGrad = ctx.createLinearGradient(0, 0, 96, 0);
+  hGrad.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+  hGrad.addColorStop(0.32, 'rgba(255,255,255,0.72)');
+  hGrad.addColorStop(0.5, 'rgba(255,255,255,1.0)');
+  hGrad.addColorStop(0.68, 'rgba(255,255,255,0.72)');
+  hGrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  const vGrad = ctx.createLinearGradient(0, 0, 0, 256);
+  vGrad.addColorStop(0.0, 'rgba(255, 248, 224, 0.52)');
+  vGrad.addColorStop(0.28, 'rgba(255, 232, 184, 0.28)');
+  vGrad.addColorStop(0.7, 'rgba(255, 214, 152, 0.09)');
+  vGrad.addColorStop(1.0, 'rgba(255, 200, 130, 0.0)');
+  ctx.fillStyle = vGrad;
+  ctx.fillRect(0, 0, 96, 256);
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fillStyle = hGrad;
+  ctx.fillRect(0, 0, 96, 256);
+  ctx.globalCompositeOperation = 'source-over';
   const tex = new THREE.CanvasTexture(canvas);
   tex.needsUpdate = true;
   return tex;
@@ -30,15 +42,47 @@ function createRayTexture() {
 
 function createHaloTexture() {
   const canvas = document.createElement('canvas');
-  canvas.width = 192; canvas.height = 192;
+  canvas.width = 256;
+  canvas.height = 256;
   const ctx = canvas.getContext('2d');
-  const g = ctx.createRadialGradient(96, 96, 6, 96, 96, 96);
-  g.addColorStop(0.0, 'rgba(255, 250, 230, 0.95)');
-  g.addColorStop(0.24, 'rgba(255, 220, 150, 0.5)');
-  g.addColorStop(0.58, 'rgba(255, 190, 110, 0.14)');
-  g.addColorStop(1.0, 'rgba(255, 180, 90, 0.0)');
+  const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 128);
+  g.addColorStop(0.0, 'rgba(255, 255, 245, 1.0)');
+  g.addColorStop(0.12, 'rgba(255, 246, 210, 0.92)');
+  g.addColorStop(0.28, 'rgba(255, 216, 145, 0.45)');
+  g.addColorStop(0.62, 'rgba(255, 185, 105, 0.12)');
+  g.addColorStop(1.0, 'rgba(255, 170, 90, 0.0)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 192, 192);
+  ctx.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createMoonTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createRadialGradient(118, 118, 16, 128, 128, 116);
+  g.addColorStop(0.0, '#f8fafc');
+  g.addColorStop(0.7, '#dbeafe');
+  g.addColorStop(0.92, '#94a3b8');
+  g.addColorStop(1.0, 'rgba(148,163,184,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(128, 128, 112, 0, Math.PI * 2);
+  ctx.fill();
+  const craters = [
+    [98, 92, 26, 0.16], [148, 86, 18, 0.14], [156, 142, 28, 0.17],
+    [104, 152, 20, 0.13], [128, 118, 12, 0.11], [82, 128, 14, 0.12],
+    [172, 114, 10, 0.14], [132, 168, 15, 0.10],
+  ];
+  for (const [cx, cy, r, a] of craters) {
+    ctx.fillStyle = `rgba(71, 85, 105, ${a})`;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
   const tex = new THREE.CanvasTexture(canvas);
   tex.needsUpdate = true;
   return tex;
@@ -48,10 +92,9 @@ export class AtmosphereController {
   constructor(scene, renderer, options = {}) {
     this.scene = scene;
     this.renderer = renderer;
-
     this.hour = options.initialHour ?? 16.5;
     this.hazeAmount = options.haze ?? 0.52;
-    this.godrayAmount = options.godrays ?? 0.68;
+    this.godrayAmount = options.godrays ?? 0.72;
     this.contrast = options.contrast ?? 1.24;
     this.autoCycle = false;
     this.cycleSpeed = options.cycleSpeed ?? 0.35;
@@ -72,9 +115,13 @@ export class AtmosphereController {
       this.scene.add(this.dirLight);
     }
     if (!this.hemiLight) {
-      this.hemiLight = new THREE.HemisphereLight(0xaad6ff, 0x3b3f4a, 0.65);
+      this.hemiLight = new THREE.HemisphereLight(0xaad6ff, 0x3b3f4a, 0.72);
       this.scene.add(this.hemiLight);
     }
+
+    this.rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.65);
+    this.rimLight.position.set(-140, 85, -160);
+    this.group.add(this.rimLight);
 
     this.fog = new THREE.FogExp2(0xb7d4ec, 0.0014);
     this.scene.fog = this.fog;
@@ -82,6 +129,7 @@ export class AtmosphereController {
     this._bgCol = new THREE.Color();
     this._fogCol = new THREE.Color();
     this._sunCol = new THREE.Color();
+    this._rimCol = new THREE.Color();
     this._hemiSkyCol = new THREE.Color();
     this._hemiGndCol = new THREE.Color();
     this._cloudCol = new THREE.Color();
@@ -91,108 +139,122 @@ export class AtmosphereController {
     this._negY = new THREE.Vector3(0, -1, 0);
     this._rayDir = new THREE.Vector3();
     this._sunPos = new THREE.Vector3();
+    this._moonPos = new THREE.Vector3();
     this._targetPos = new THREE.Vector3();
     this._dummy = new THREE.Object3D();
 
     this._haloTex = createHaloTexture();
     this._haloMat = new THREE.SpriteMaterial({
-      map: this._haloTex,
-      color: 0xffe6b3,
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      fog: false,
+      map: this._haloTex, color: 0xffe6b3, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
     });
     this._sunHalo = new THREE.Sprite(this._haloMat);
-    this._sunHalo.scale.set(220, 220, 1);
+    this._sunHalo.scale.set(240, 240, 1);
     this.group.add(this._sunHalo);
+
+    this._sunCoreMat = new THREE.SpriteMaterial({
+      map: this._haloTex, color: 0xffffff, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    });
+    this._sunCore = new THREE.Sprite(this._sunCoreMat);
+    this._sunCore.scale.set(68, 68, 1);
+    this.group.add(this._sunCore);
+
+    this._moonTex = createMoonTexture();
+    this._moonMat = new THREE.SpriteMaterial({
+      map: this._moonTex, color: 0xe2e8f0, transparent: true,
+      depthWrite: false, fog: false,
+    });
+    this._moonSprite = new THREE.Sprite(this._moonMat);
+    this._moonSprite.scale.set(64, 64, 1);
+    this.group.add(this._moonSprite);
+
+    this._moonHaloMat = new THREE.SpriteMaterial({
+      map: this._haloTex, color: 0x7aa2f7, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.45,
+    });
+    this._moonHalo = new THREE.Sprite(this._moonHaloMat);
+    this._moonHalo.scale.set(190, 190, 1);
+    this.group.add(this._moonHalo);
 
     this._rayTex = createRayTexture();
     this._rayMat = new THREE.MeshBasicMaterial({
-      map: this._rayTex,
-      color: 0xffdf9e,
-      transparent: true,
-      opacity: 0.18,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      fog: false,
+      map: this._rayTex, color: 0xffd79e, transparent: true, opacity: 0.3,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, fog: false,
     });
-    this._beamGeo = new THREE.ConeGeometry(42, 520, 8, 1, true);
-    this._beamGeo.translate(0, -260, 0);
+    this._beamGeo = new THREE.PlaneGeometry(58, 430);
+    this._beamGeo.translate(0, -215, 0);
     this._beams = [];
-    const offsets = [
-      { x: -160, z: -70, s: 1.0 },
-      { x: -60,  z: 40,  s: 0.95 },
-      { x: 20,   z: -30, s: 1.15 },
-      { x: 105,  z: 50,  s: 0.95 },
-      { x: 185,  z: -45, s: 0.9 },
-    ];
-    for (const o of offsets) {
+    for (let i = 0; i < 9; i++) {
       const m = new THREE.Mesh(this._beamGeo, this._rayMat);
-      m.userData.offset = o;
-      m.frustumCulled = false;
-      this.group.add(m);
+      m.renderOrder = 3;
       this._beams.push(m);
+      this.group.add(m);
     }
 
+    this._cloudData = [];
+    this._cloudMesh = null;
+    this._cloudGeo = null;
+    this._cloudMat = null;
     this._initClouds();
     this._timeAcc = 0;
     this._applyLighting();
   }
 
   _initClouds() {
-    this._cloudPuffs = [];
-    const clusterCount = 30;
-    for (let i = 0; i < clusterCount; i++) {
-      const isLow = i < 20;
-      const angle = (i / (isLow ? 20 : 10)) * Math.PI * 2 + (isLow ? 0 : 0.31);
-      const dist = isLow ? 210 + ((i * 73) % 210) : 140 + ((i * 97) % 190);
+    const clusterCount = 26;
+    const puffsPerCluster = 5;
+    const total = clusterCount * puffsPerCluster;
+    this._cloudGeo = new THREE.SphereGeometry(1, 14, 10);
+    this._cloudMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff, emissive: 0x1e293b, emissiveIntensity: 0.25,
+      roughness: 1.0, metalness: 0.0, transparent: true, opacity: 0.56,
+      depthWrite: false, fog: false,
+    });
+    this._cloudMesh = new THREE.InstancedMesh(this._cloudGeo, this._cloudMat, total);
+    this._cloudMesh.frustumCulled = false;
+    this._cloudMesh.renderOrder = 1;
+    this.group.add(this._cloudMesh);
+
+    const rand = (seed) => {
+      const s = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+      return s - Math.floor(s);
+    };
+
+    for (let c = 0; c < clusterCount; c++) {
+      const angle = (c / clusterCount) * Math.PI * 2 + (rand(c * 3) - 0.5) * 0.22;
+      const dist = 165 + rand(c * 5) * 290;
       const cx = Math.cos(angle) * dist;
       const cz = Math.sin(angle) * dist;
-      const cy = isLow ? 92 + (i % 4) * 12 : 138 + (i % 3) * 16;
-      const speed = (isLow ? 4.2 : 2.6) + (i % 3) * 1.1;
-      const puffs = 5;
-      for (let p = 0; p < puffs; p++) {
-        this._cloudPuffs.push({
-          cx,
-          cy: cy + (p === 2 ? 7 : (p % 2 === 0 ? 1.5 : 4.2)),
-          cz: cz + (p - 2) * 8.5,
-          ox: (p - 2) * 16.5,
-          sx: (isLow ? 22 : 28) + ((i + p * 7) % 12),
-          sy: (p === 2 ? 10 : 6.5) + ((i + p * 3) % 4),
-          sz: 14 + ((i + p * 5) % 9),
+      const cy = 112 + rand(c * 7) * 58;
+      const speed = 1.6 + rand(c * 11) * 2.4;
+      for (let p = 0; p < puffsPerCluster; p++) {
+        const idx = c * puffsPerCluster + p;
+        const r = 13 + rand(idx * 13) * 14;
+        this._cloudData.push({
+          x: cx + (rand(idx * 17) - 0.5) * 54,
+          y: cy + (rand(idx * 19) - 0.5) * 7,
+          z: cz + (rand(idx * 23) - 0.5) * 32,
+          sx: r * (2.3 + rand(idx * 29) * 0.9),
+          sy: r * (0.28 + rand(idx * 31) * 0.16),
+          sz: r * (1.2 + rand(idx * 37) * 0.55),
           speed,
         });
       }
     }
-
-    this._cloudGeo = new THREE.SphereGeometry(1, 12, 8);
-    this._cloudMat = new THREE.MeshLambertMaterial({
-      color: 0xffffff,
-      emissive: 0x000000,
-      emissiveIntensity: 0.32,
-      transparent: true,
-      opacity: 0.92,
-      depthWrite: false,
-      fog: false,
-    });
-    this._cloudMesh = new THREE.InstancedMesh(this._cloudGeo, this._cloudMat, this._cloudPuffs.length);
-    this._cloudMesh.frustumCulled = false;
-    this._cloudMesh.receiveShadow = false;
-    this._cloudMesh.castShadow = false;
-    this.group.add(this._cloudMesh);
     this._updateCloudTransforms(0);
   }
 
   _updateCloudTransforms(dt) {
-    for (let i = 0; i < this._cloudPuffs.length; i++) {
-      const p = this._cloudPuffs[i];
-      p.cx += p.speed * dt;
-      if (p.cx > 620) p.cx = -620;
-      this._dummy.position.set(p.cx + p.ox, p.cy, p.cz);
-      this._dummy.scale.set(p.sx, p.sy, p.sz);
-      this._dummy.rotation.set(0, (i % 6) * 0.5, 0);
+    if (!this._cloudMesh) return;
+    const limit = 500;
+    for (let i = 0; i < this._cloudData.length; i++) {
+      const d = this._cloudData[i];
+      d.x += d.speed * dt;
+      if (d.x > limit) d.x -= limit * 2;
+      this._dummy.position.set(d.x, d.y, d.z);
+      this._dummy.rotation.set(0, 0, 0);
+      this._dummy.scale.set(d.sx, d.sy, d.sz);
       this._dummy.updateMatrix();
       this._cloudMesh.setMatrixAt(i, this._dummy.matrix);
     }
@@ -200,27 +262,25 @@ export class AtmosphereController {
   }
 
   setTimeOfDay(hour) { this.hour = ((hour % 24) + 24) % 24; this._applyLighting(); }
-  setHaze(amount) { this.hazeAmount = THREE.MathUtils.clamp(amount, 0, 1); this._applyLighting(); }
-  setGodrays(amount) { this.godrayAmount = THREE.MathUtils.clamp(amount, 0, 1); this._applyLighting(); }
-  setContrast(amount) {
-    this.contrast = THREE.MathUtils.clamp(amount, 0.8, 1.6);
-    if (this.renderer) this.renderer.toneMappingExposure = this.contrast;
-    this._applyLighting();
-  }
+  setHaze(v) { this.hazeAmount = THREE.MathUtils.clamp(v, 0, 1); this._applyLighting(); }
+  setGodrays(v) { this.godrayAmount = THREE.MathUtils.clamp(v, 0, 1); this._applyLighting(); }
+  setContrast(v) { this.contrast = THREE.MathUtils.clamp(v, 0.75, 1.75); if (this.renderer) this.renderer.toneMappingExposure = this.contrast; }
   setAutoCycle(enabled) { this.autoCycle = Boolean(enabled); }
 
-  _sampleKey(hour) {
-    let a = SKY_KEYS[0], b = SKY_KEYS[SKY_KEYS.length - 1];
+  _sampleKey(h) {
+    let a = SKY_KEYS[0];
+    let b = SKY_KEYS[SKY_KEYS.length - 1];
     for (let i = 0; i < SKY_KEYS.length - 1; i++) {
-      if (hour >= SKY_KEYS[i].h && hour <= SKY_KEYS[i + 1].h) { a = SKY_KEYS[i]; b = SKY_KEYS[i + 1]; break; }
+      if (h >= SKY_KEYS[i].h && h <= SKY_KEYS[i + 1].h) { a = SKY_KEYS[i]; b = SKY_KEYS[i + 1]; break; }
     }
-    const t = THREE.MathUtils.clamp((hour - a.h) / Math.max(0.001, b.h - a.h), 0, 1);
-    return { a, b, t };
+    const span = Math.max(0.0001, b.h - a.h);
+    return { a, b, t: THREE.MathUtils.clamp((h - a.h) / span, 0, 1) };
   }
 
   _lerpCol(out, hexA, hexB, t) {
-    this._tmpA.setHex(hexA); this._tmpB.setHex(hexB);
-    out.copy(this._tmpA).lerp(this._tmpB, t);
+    this._tmpA.setHex(hexA);
+    this._tmpB.setHex(hexB);
+    return out.copy(this._tmpA).lerp(this._tmpB, t);
   }
 
   _applyLighting() {
@@ -228,55 +288,79 @@ export class AtmosphereController {
     this._lerpCol(this._bgCol, a.bg, b.bg, t);
     this._lerpCol(this._fogCol, a.fog, b.fog, t);
     this._lerpCol(this._sunCol, a.sun, b.sun, t);
+    this._lerpCol(this._rimCol, a.rim, b.rim, t);
     this._lerpCol(this._hemiSkyCol, a.hemiSky, b.hemiSky, t);
     this._lerpCol(this._hemiGndCol, a.hemiGnd, b.hemiGnd, t);
     this._lerpCol(this._cloudCol, a.cloud, b.cloud, t);
     this._lerpCol(this._cloudEmCol, a.cloudEm, b.cloudEm, t);
 
-    this.scene.background = this._bgCol;
+    this.scene.background = this._bgCol.clone();
     this.fog.color.copy(this._fogCol);
     this.fog.density = THREE.MathUtils.lerp(a.hazeBase, b.hazeBase, t) * (0.28 + this.hazeAmount * 1.45);
 
-    const dayAngle = ((this.hour - 6) / 12) * Math.PI;
-    const isDay = this.hour >= 5.2 && this.hour <= 19.3;
-    const radius = 560;
-    const elevation = isDay ? Math.max(0.11, Math.sin(dayAngle)) : 0.42;
-    const azimuth = isDay ? Math.cos(dayAngle) : -0.65;
+    const sunAngle = ((this.hour - 6) / 12) * Math.PI;
+    const isDay = this.hour >= 5.5 && this.hour <= 19.2;
+    const radius = 360;
+    const elev = Math.max(0.08, Math.sin(sunAngle));
+    this._sunPos.set(Math.cos(sunAngle) * radius, Math.max(28, elev * radius * 0.78), -195);
 
-    this._sunPos.set(azimuth * radius, elevation * radius, -radius * 0.58);
-    this.dirLight.position.copy(this._sunPos);
+    const moonAngle = sunAngle + Math.PI;
+    const moonElev = Math.max(0.18, Math.sin(moonAngle));
+    this._moonPos.set(Math.cos(moonAngle) * radius * 0.92, Math.max(76, moonElev * radius * 0.72), -210);
+
+    const activePos = isDay ? this._sunPos : this._moonPos;
+    this.dirLight.position.copy(activePos);
     this.dirLight.color.copy(this._sunCol);
+    this.dirLight.intensity = THREE.MathUtils.lerp(a.sunI, b.sunI, t);
 
-    const contrastBoost = 0.72 + (this.contrast - 0.8) * 0.9;
-    this.dirLight.intensity = THREE.MathUtils.lerp(a.sunI, b.sunI, t) * contrastBoost;
+    this.rimLight.position.set(-activePos.x * 0.7, 90, -activePos.z * 0.5 + 140);
+    this.rimLight.color.copy(this._rimCol);
+    this.rimLight.intensity = isDay ? 0.55 : 0.75;
 
-    const ambientScale = Math.max(0.45, 1.15 - (this.contrast - 0.8) * 0.55);
     this.hemiLight.color.copy(this._hemiSkyCol);
     this.hemiLight.groundColor.copy(this._hemiGndCol);
-    this.hemiLight.intensity = THREE.MathUtils.lerp(a.hemiI, b.hemiI, t) * ambientScale;
+    this.hemiLight.intensity = THREE.MathUtils.lerp(a.hemiI, b.hemiI, t);
 
-    this._cloudMat.color.copy(this._cloudCol);
-    this._cloudMat.emissive.copy(this._cloudEmCol);
-    this._cloudMat.opacity = isDay ? 0.84 : 0.36;
+    const sunOp = THREE.MathUtils.lerp(a.sunOp, b.sunOp, t);
+    const moonOp = THREE.MathUtils.lerp(a.moonOp, b.moonOp, t);
 
     this._sunHalo.position.copy(this._sunPos);
+    this._sunCore.position.copy(this._sunPos);
     this._haloMat.color.copy(this._sunCol);
+    this._haloMat.opacity = sunOp * (0.62 + this.godrayAmount * 0.35);
+    this._sunCoreMat.opacity = sunOp * 0.96;
+    this._sunHalo.visible = sunOp > 0.02;
+    this._sunCore.visible = sunOp > 0.02;
 
-    const rayFactor = THREE.MathUtils.lerp(a.ray, b.ray, t) * this.godrayAmount;
-    this._haloMat.opacity = Math.min(0.9, rayFactor * 0.82 + (isDay ? 0.12 : 0.04));
-    this._rayMat.color.copy(this._sunCol);
-    this._rayMat.opacity = rayFactor * (0.1 + this.hazeAmount * 0.14);
+    this._moonSprite.position.copy(this._moonPos);
+    this._moonHalo.position.copy(this._moonPos);
+    this._moonMat.opacity = moonOp;
+    this._moonHaloMat.opacity = moonOp * 0.42;
+    this._moonSprite.visible = moonOp > 0.02;
+    this._moonHalo.visible = moonOp > 0.02;
 
-    const showBeams = this._rayMat.opacity > 0.015;
-    for (const mesh of this._beams) {
-      mesh.visible = showBeams;
+    const rayKey = THREE.MathUtils.lerp(a.ray, b.ray, t);
+    const rayOpacity = rayKey * this.godrayAmount * (isDay ? 0.42 : 0.24);
+    this._rayMat.color.copy(isDay ? this._sunCol : this._rimCol);
+    this._rayMat.opacity = rayOpacity;
+
+    const showBeams = rayOpacity > 0.015;
+    for (let i = 0; i < this._beams.length; i++) {
+      const m = this._beams[i];
+      m.visible = showBeams;
       if (!showBeams) continue;
-      const o = mesh.userData.offset;
-      mesh.position.copy(this._sunPos);
-      mesh.scale.set(o.s, 1.0, o.s);
-      this._targetPos.set(o.x, 0, o.z);
-      this._rayDir.subVectors(this._targetPos, this._sunPos).normalize();
-      mesh.quaternion.setFromUnitVectors(this._negY, this._rayDir);
+      this._targetPos.set((i - 4) * 32, 0, ((i % 3) - 1) * 44);
+      this._rayDir.subVectors(this._targetPos, activePos).normalize();
+      m.position.copy(activePos);
+      m.quaternion.setFromUnitVectors(this._negY, this._rayDir);
+      m.scale.set(0.8 + (i % 3) * 0.32, 1.0, 1.0);
+    }
+
+    if (this._cloudMat) {
+      this._cloudMat.color.copy(this._cloudCol);
+      this._cloudMat.emissive.copy(this._cloudEmCol);
+      this._cloudMat.emissiveIntensity = isDay ? 0.28 : 0.14;
+      this._cloudMat.opacity = isDay ? 0.56 : 0.28;
     }
   }
 
@@ -291,8 +375,16 @@ export class AtmosphereController {
 
   dispose() {
     this.scene.remove(this.group);
-    this._beamGeo.dispose(); this._rayMat.dispose(); this._rayTex.dispose();
-    this._haloMat.dispose(); this._haloTex.dispose();
-    this._cloudGeo.dispose(); this._cloudMat.dispose();
+    this._beamGeo.dispose();
+    this._rayMat.dispose();
+    this._rayTex.dispose();
+    this._haloMat.dispose();
+    this._sunCoreMat.dispose();
+    this._haloTex.dispose();
+    this._moonMat.dispose();
+    this._moonHaloMat.dispose();
+    this._moonTex.dispose();
+    this._cloudGeo.dispose();
+    this._cloudMat.dispose();
   }
 }
