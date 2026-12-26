@@ -210,6 +210,32 @@ export class MapManager {
     return tex;
   }
 
+  _getGrassTexture() {
+    if (this._grassTex) return this._grassTex;
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    const rand = seededRand(4219);
+    ctx.fillStyle = '#2d521a'; ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 42; i++) {
+      const x = rand() * 512, y = rand() * 512, r = 36 + rand() * 88;
+      const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+      const col = rand() > 0.45 ? 'rgba(72,118,36,0.28)' : 'rgba(22,46,12,0.30)';
+      g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    for (let i = 0; i < 2400; i++) {
+      const x = rand() * 512, y = rand() * 512;
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(110,158,58,0.16)' : 'rgba(16,34,10,0.18)';
+      ctx.fillRect(x, y, 2, 4);
+    }
+    const tex = this._trackTex(new THREE.CanvasTexture(c));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 3);
+    this._grassTex = tex;
+    return tex;
+  }
+
   _createFacadeMaterial(baseColor, winColors, isNight, cols = 6, rows = 8, accentStrip = null) {
     const w = 1024, h = 1024;
     const rand = seededRand(baseColor.charCodeAt(1) * 997 + cols * 71 + rows * 37 + (isNight ? 5 : 13));
@@ -910,13 +936,28 @@ export class MapManager {
   }
 
   _buildDowntown(isNight) {
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(2200, 2200)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x162032, roughness: 0.92 })), 0, 0, 0, -Math.PI / 2);
-    this._addRoadGrid(isNight, 0x1e293b, 0xfacc15);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(2200, 2200)), this._trackMat(new THREE.MeshStandardMaterial({ color: isNight ? 0x162032 : 0x3b4248, roughness: 0.94 })), 0, 0, 0, -Math.PI / 2);
+    const gTex = this._getGrassTexture();
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(118, 118)), this._trackMat(new THREE.MeshStandardMaterial({ map: gTex, roughness: 0.96, metalness: 0.0 })), 0, 0.04, 18, -Math.PI / 2);
+    this._addRoadGrid(isNight, isNight ? 0x1e293b : 0x343a40, 0xd4a72c);
 
-    const podium = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.45 }));
-    const f1 = this._createFacadeMaterial('#172536', ['#f6d28b', '#cde0f5', '#dce9f7'], isNight, 8, 10);
-    const f2 = this._createFacadeMaterial('#1c2738', ['#f3cf86', '#b8d4f0', '#e8f0f8'], isNight, 10, 12);
-    const f3 = this._createFacadeMaterial('#20283a', ['#e6ecf5', '#f5c97a', '#9ec5eb'], isNight, 8, 8);
+    const trunkMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.95 }));
+    const leafDark = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x264219, roughness: 0.90 }));
+    const leafMid  = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x365922, roughness: 0.88 }));
+    for (let tx = -54; tx <= 54; tx += 9) {
+      for (let row = 0; row < 2; row++) {
+        const jx = tx + Math.sin(tx * 1.7 + row * 3.1) * 2.2;
+        const jz = -18 - row * 7.5 + Math.cos(tx * 0.9) * 1.8;
+        const th = 7.5 + ((Math.abs(Math.round(tx)) + row * 5) % 4);
+        this._addStatic(this._trackGeo(new THREE.CylinderGeometry(0.32, 0.52, th, 7)), trunkMat, jx, th * 0.5, jz);
+        this._addStatic(this._trackGeo(new THREE.DodecahedronGeometry(3.2 + (row % 2) * 0.6, 1)), (Math.round(tx) + row) % 2 === 0 ? leafDark : leafMid, jx, th + 1.2, jz);
+      }
+    }
+
+    const podium = this._trackMat(new THREE.MeshStandardMaterial({ color: isNight ? 0x334155 : 0x5d656d, metalness: 0.25, roughness: 0.68 }));
+    const f1 = this._createFacadeMaterial(isNight ? '#1b2636' : '#505b66', ['#f6d28b', '#dce9f7'], isNight, 10, 14);
+    const f2 = this._createFacadeMaterial(isNight ? '#1f2836' : '#855140', ['#f3cf86', '#e8f0f8'], isNight, 10, 14);
+    const f3 = this._createFacadeMaterial(isNight ? '#242c38' : '#7b858f', ['#e6ecf5', '#f5c97a'], isNight, 12, 16);
 
     this._addFlowerCluster(0, 0, [0xf43f5e, 0xfacc15, 0xf472b6], 12, 9.5, false);
     this._addFlowerCluster(24 * S, 8 * S, [0xfb7185, 0xfef08a, 0xc084fc], 8, 6.5, false);
