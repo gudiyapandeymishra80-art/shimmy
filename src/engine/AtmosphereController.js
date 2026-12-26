@@ -92,10 +92,10 @@ export class AtmosphereController {
   constructor(scene, renderer, options = {}) {
     this.scene = scene;
     this.renderer = renderer;
-    this.hour = options.initialHour ?? 15.0;
-    this.hazeAmount = options.haze ?? 0.52;
-    this.godrayAmount = options.godrays ?? 0.72;
-    this.contrast = options.contrast ?? 1.08;
+    this.hour = options.initialHour ?? 16.5;
+    this.hazeAmount = options.haze ?? 0.62;
+    this.godrayAmount = options.godrays ?? 0.88;
+    this.contrast = options.contrast ?? 1.24;
     this.autoCycle = false;
     this.cycleSpeed = options.cycleSpeed ?? 0.35;
 
@@ -296,7 +296,7 @@ export class AtmosphereController {
 
     if (this.scene.background && this.scene.background.isColor) this.scene.background.copy(this._bgCol); else this.scene.background = this._bgCol;
     this.fog.color.copy(this._fogCol);
-    this.fog.density = THREE.MathUtils.lerp(a.hazeBase, b.hazeBase, t) * (0.28 + this.hazeAmount * 1.45);
+    this.fog.density = THREE.MathUtils.lerp(a.hazeBase, b.hazeBase, t) * (0.34 + this.hazeAmount * 1.6);
 
     const sunAngle = ((this.hour - 6) / 12) * Math.PI;
     const isDay = this.hour >= 5.5 && this.hour <= 19.2;
@@ -327,7 +327,7 @@ export class AtmosphereController {
     this._sunHalo.position.copy(this._sunPos);
     this._sunCore.position.copy(this._sunPos);
     this._haloMat.color.copy(this._sunCol);
-    this._haloMat.opacity = sunOp * (0.62 + this.godrayAmount * 0.35);
+    this._haloMat.opacity = Math.min(1.0, sunOp * (0.76 + this.godrayAmount * 0.34));
     this._sunCoreMat.opacity = sunOp * 0.96;
     this._sunHalo.visible = isDay && sunOp > 0.04;
     this._sunCore.visible = isDay && sunOp > 0.04;
@@ -340,7 +340,7 @@ export class AtmosphereController {
     this._moonHalo.visible = !isDay && moonOp > 0.04;
 
     const rayKey = THREE.MathUtils.lerp(a.ray, b.ray, t);
-    const rayOpacity = rayKey * this.godrayAmount * (isDay ? 0.42 : 0.24);
+    const rayOpacity = rayKey * this.godrayAmount * (isDay ? 0.56 : 0.28);
     this._rayMat.color.copy(isDay ? this._sunCol : this._rimCol);
     this._rayMat.opacity = rayOpacity;
 

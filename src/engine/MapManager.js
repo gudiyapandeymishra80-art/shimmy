@@ -23,7 +23,7 @@ export class MapManager {
     this.mapGroup = new THREE.Group(); this.vehicleGroup = new THREE.Group();
     this.scene.add(this.mapGroup); this.scene.add(this.vehicleGroup);
     this.disposableGeometries = []; this.disposableMaterials = []; this.disposableTextures = [];
-    this.vehicles = []; this.policeBars = []; this.bridgeZones = []; this.bridgeSurfaces = []; this.solidColliders = []; this.oceanMeshes = []; this.lampLights = []; this._glowTex = null;
+    this.vehicles = []; this.policeBars = []; this.treeRecords = []; this._treeTrunks = null; this._treeFoliage = null; this.bridgeZones = []; this.bridgeSurfaces = []; this.solidColliders = []; this.oceanMeshes = []; this.lampLights = []; this.treeRecords = []; this._treeTrunks = null; this._treeFoliage = null; this._treeDummy = new THREE.Object3D(); this._glowTex = null;
     this.currentMapId = null; this.currentBlueprint = null; this._idSeq = 0; this._blinkTime = 0;
     this._facadeCache = new Map(); this._grassTex = null; this._helipadTex = null; this._hazardTex = null; this._sharedVeh = null;
   }
@@ -386,10 +386,17 @@ export class MapManager {
     if (bp.props.trees?.length) {
       const trunks = new THREE.InstancedMesh(this._trackGeo(new THREE.CylinderGeometry(0.35, 0.55, 5.5, 6)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x422a1b, roughness: 0.95 })), bp.props.trees.length);
       const foliage = new THREE.InstancedMesh(this._trackGeo(new THREE.DodecahedronGeometry(3.2, 1)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x2d5a27, roughness: 0.88 })), bp.props.trees.length);
+      this._treeTrunks = trunks;
+      this._treeFoliage = foliage;
+      this.treeRecords = [];
       bp.props.trees.forEach(([x, z, kind, s, y], i) => {
-        const by = y || 0; dummy.position.set(x, by + 2.75 * s, z); dummy.scale.set(s, s, s); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
+        const by = y || 0;
+        this.treeRecords.push({ i, x, y: by, z, kind, s, knocked: false, tilt: 0, targetTilt: 0, dirX: 1, dirZ: 0 });
+        dummy.position.set(x, by + 2.75 * s, z); dummy.scale.set(s, s, s); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
         dummy.position.set(x, by + (kind === 'pine' ? 6.5 : 5.8) * s, z); dummy.scale.set(s * (kind === 'pine' ? 0.72 : 1.0), s * (kind === 'pine' ? 1.45 : 0.92), s * (kind === 'pine' ? 0.72 : 1.0)); dummy.updateMatrix(); foliage.setMatrixAt(i, dummy.matrix);
       });
+      trunks.instanceMatrix.needsUpdate = true;
+      foliage.instanceMatrix.needsUpdate = true;
       this.mapGroup.add(trunks); this.mapGroup.add(foliage);
     }
     if (bp.props.containers?.length) {
@@ -589,7 +596,12 @@ export class MapManager {
     v.group.position.x = THREE.MathUtils.clamp(v.group.position.x + Math.sin(v.driveHeading) * speed * cDt, -370, 370);
     v.group.position.z = THREE.MathUtils.clamp(v.group.position.z + Math.cos(v.driveHeading) * speed * cDt, -370, 370);
     v.driveSpeed = speed; this._resolveVehicleBuildingCollision(v); v.group.position.y = this._getSurfaceElevation(v.group.position.x, v.group.position.z, 0.22); v.group.rotation.set(0, v.driveHeading, 0);
-    if (Math.abs(speed) > 14) for (let i = 0; i < this.vehicles.length; i++) { const o = this.vehicles[i]; if (o === v || o.destroyed || o.detached || o.kind === 'heli') continue; if (Math.hypot(o.group.position.x - v.group.position.x, o.group.position.z - v.group.position.z) < 7.2) this._detachVehicle(o, v.group.position, 18, Math.abs(speed) * 0.95); }
+    if (Math.abs(speed) > 8) this.damageTreesInRadius(v.group.position, 5.5, Math.abs(speed));
+    if (boost && Math.abs(speed) > 12 && Math.random() < 0.35) {
+      this.physicsWorld.spawnParticles(v.group.position.x - Math.sin(v.driveHeading) * 3.2, v.group.position.y + 0.6, v.group.position.z - Math.cos(v.driveHeading) * 3.2, 1, { color: 0xf97316, altColor: 0xfef08a, speed: 5, size: 0.7, maxLife: 0.32, gravity: 2 });
+    }
+    if (Math.abs(speed) > 14) for (let i = 0; i < this.vehicles.length; i++) { const o = this.vehicles[i]; if (o === v || o.destroyed || o.detached || o.kind === 'heli') continue; if (Math.hypot(o.group.position.x - v.group.position.x, o.group.position.z - v.group.position.z) < 7.2) this.physicsWorld.spawnParticles(o.group.position.x, o.group.position.y + 1.5, o.group.position.z, 7, { color: 0xfef08a, altColor: 0xf97316, speed: 14, size: 0.65, maxLife: 0.4, gravity: -12 });
+      this._detachVehicle(o, v.group.position, 18, Math.abs(speed) * 0.95); }
     return speed;
   }
   _detachVehicle(v, origin, radius, force) {
@@ -609,6 +621,39 @@ export class MapManager {
   _destroyVehicle(v, onVehicleDestroyed) { if (v.destroyed) return; v.destroyed = true; v.group.visible = false; if (v.body) { this.physicsWorld.world.removeBody(v.body); v.body = null; } if (onVehicleDestroyed) onVehicleDestroyed(v); }
   update(dt, onVehicleDestroyed) {
     this._blinkTime += dt; const flash = Math.floor(this._blinkTime * 6) % 2 === 0;
+    if (this.treeRecords.length && this._treeTrunks && this._treeFoliage) {
+      let treeDirty = false;
+      const d = this._treeDummy;
+      for (let k = 0; k < this.treeRecords.length; k++) {
+        const tr = this.treeRecords[k];
+        if (!tr.knocked || tr.tilt >= tr.targetTilt - 0.005) continue;
+        tr.tilt = Math.min(tr.targetTilt, tr.tilt + dt * 3.4);
+        treeDirty = true;
+        const angle = tr.tilt;
+        const axX = -tr.dirZ;
+        const axZ = tr.dirX;
+        const trunkOffset = 2.75 * tr.s;
+        d.position.set(tr.x + tr.dirX * Math.sin(angle) * trunkOffset, tr.y + Math.cos(angle) * trunkOffset, tr.z + tr.dirZ * Math.sin(angle) * trunkOffset);
+        d.rotation.set(0, 0, 0);
+        d.rotateOnWorldAxis(new THREE.Vector3(axX, 0, axZ), angle);
+        d.scale.set(tr.s, tr.s, tr.s);
+        d.updateMatrix();
+        this._treeTrunks.setMatrixAt(tr.i, d.matrix);
+
+        const folOffset = (tr.kind === 'pine' ? 6.5 : 5.8) * tr.s;
+        d.position.set(tr.x + tr.dirX * Math.sin(angle) * folOffset, tr.y + Math.cos(angle) * folOffset, tr.z + tr.dirZ * Math.sin(angle) * folOffset);
+        d.rotation.set(0, 0, 0);
+        d.rotateOnWorldAxis(new THREE.Vector3(axX, 0, axZ), angle);
+        d.scale.set(tr.s * (tr.kind === 'pine' ? 0.72 : 1.0), tr.s * (tr.kind === 'pine' ? 1.45 : 0.92), tr.s * (tr.kind === 'pine' ? 0.72 : 1.0));
+        d.updateMatrix();
+        this._treeFoliage.setMatrixAt(tr.i, d.matrix);
+      }
+      if (treeDirty) {
+        this._treeTrunks.instanceMatrix.needsUpdate = true;
+        this._treeFoliage.instanceMatrix.needsUpdate = true;
+      }
+    }
+
     for (let i = 0; i < this.policeBars.length; i++) { this.policeBars[i].rBar.visible = flash; this.policeBars[i].bBar.visible = !flash; }
     for (let m = 0; m < this.oceanMeshes.length; m++) {
       const pos = this.oceanMeshes[m].attributes.position, t = this._blinkTime * 1.9;
@@ -635,6 +680,28 @@ export class MapManager {
       }
     }
   }
+
+  damageTreesInRadius(origin, radius = 14, force = 25) {
+    if (!origin || !this.treeRecords.length) return;
+    const rSq = radius * radius;
+    for (let k = 0; k < this.treeRecords.length; k++) {
+      const tr = this.treeRecords[k];
+      if (tr.knocked) continue;
+      const dx = tr.x - origin.x;
+      const dz = tr.z - origin.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq > rSq) continue;
+      const d = Math.sqrt(dSq) || 1;
+      tr.knocked = true;
+      tr.dirX = dx / d;
+      tr.dirZ = dz / d;
+      tr.targetTilt = Math.PI * 0.47;
+      this.physicsWorld.spawnParticles(tr.x, tr.y + 4.5 * tr.s, tr.z, 5, {
+        color: 0x2d5a27, altColor: 0x4ade80, speed: Math.min(18, 6 + force * 0.25), size: 0.75, maxLife: 0.85, gravity: -9,
+      });
+    }
+  }
+
   clearMap() {
     while (this.mapGroup.children.length) this.mapGroup.remove(this.mapGroup.children[0]);
     while (this.vehicleGroup.children.length) this.vehicleGroup.remove(this.vehicleGroup.children[0]);

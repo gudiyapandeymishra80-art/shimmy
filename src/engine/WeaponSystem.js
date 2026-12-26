@@ -97,7 +97,7 @@ export class WeaponSystem {
       const oz = z + (Math.random() - 0.5) * 8;
       this.napalmFires.push({ x: ox, z: oz, age: 0, duration: 4.0 });
       this.physicsWorld.applyExplosion({ x: ox, y: 1, z: oz }, 11, 45, 58, false, 'melt');
-      this.mapManager.damageVehiclesInRadius({ x: ox, y: 1, z: oz }, 12, 55, this.onVehicleDestroyed); this.npcSystem?.reactToBlast({ x: ox, y: 1, z: oz }, 12, Math.min(48, (55) * 0.45));
+      this.mapManager.damageVehiclesInRadius({ x: ox, y: 1, z: oz }, 12, 55, this.onVehicleDestroyed); this.mapManager.damageTreesInRadius?.({ x: ox, y: 1, z: oz }); this.npcSystem?.reactToBlast({ x: ox, y: 1, z: oz }, 12, Math.min(48, (55) * 0.45));
     }
     if (this.onShake) this.onShake(0.5);
   }
@@ -127,7 +127,7 @@ export class WeaponSystem {
 
       const falloff = this.physicsWorld.getDistanceFalloff(d, 52, 1.5);
       this.physicsWorld.damageStructure(s, 180 * falloff, target, 55 * falloff, 'electric');
-      this.mapManager.damageVehiclesInRadius(target, 14, 70 * falloff, this.onVehicleDestroyed); this.npcSystem?.reactToBlast(target, 14, Math.min(48, (70 * falloff) * 0.45));
+      this.mapManager.damageVehiclesInRadius(target, 14, 70 * falloff, this.onVehicleDestroyed); this.mapManager.damageTreesInRadius?.(target, 14, 70 * falloff); this.npcSystem?.reactToBlast(target, 14, Math.min(48, (70 * falloff) * 0.45));
       this.soundSynth.playTeslaArc();
       prev = target;
     });
@@ -173,7 +173,7 @@ export class WeaponSystem {
         this.physicsWorld.damageStructure(s, 260 * f, { x, y: 8, z }, 120 * f, 'kinetic');
       }
     }
-    this.mapManager.damageVehiclesInRadius({ x, y: 2, z }, 20, 140, this.onVehicleDestroyed); this.npcSystem?.reactToBlast({ x, y: 2, z }, 20, Math.min(48, (140) * 0.45));
+    this.mapManager.damageVehiclesInRadius({ x, y: 2, z }, 20, 140, this.onVehicleDestroyed); this.mapManager.damageTreesInRadius?.({ x, y: 2, z }); this.npcSystem?.reactToBlast({ x, y: 2, z }, 20, Math.min(48, (140) * 0.45));
     this.soundSynth.playSonicBoom();
     if (this.onShake) this.onShake(0.7);
   }
@@ -247,7 +247,7 @@ export class WeaponSystem {
           this.physicsWorld.damageStructure(s, 230 * f * dt, this.laserOrigin, 55 * f, 'melt');
         }
       }
-      this.mapManager.damageVehiclesInRadius(this.laserOrigin, 10, 65, this.onVehicleDestroyed); this.npcSystem?.reactToBlast(this.laserOrigin, 10, Math.min(48, (65) * 0.45));
+      this.mapManager.damageVehiclesInRadius(this.laserOrigin, 10, 65, this.onVehicleDestroyed); this.mapManager.damageTreesInRadius?.(this.laserOrigin, 10, 65); this.npcSystem?.reactToBlast(this.laserOrigin, 10, Math.min(48, (65) * 0.45));
       if (this.laserTimer <= 0) { this.laserBeam.visible = false; this.soundSynth.stopLaser(); }
     }
 
@@ -258,7 +258,7 @@ export class WeaponSystem {
         const p = { x: m.mesh.position.x, y: 1.5, z: m.mesh.position.z };
         this.effectsGroup.remove(m.mesh); this.meteors.splice(i, 1);
         this.physicsWorld.applyExplosion(p, 24, 125, 165, false);
-        this.mapManager.damageVehiclesInRadius(p, 26, 130, this.onVehicleDestroyed); this.npcSystem?.reactToBlast(p, 26, Math.min(48, (130) * 0.45));
+        this.mapManager.damageVehiclesInRadius(p, 26, 130, this.onVehicleDestroyed); this.mapManager.damageTreesInRadius?.(p, 26, 130); this.npcSystem?.reactToBlast(p, 26, Math.min(48, (130) * 0.45));
         this._spawnShockwave(p.x, p.z, 28, 0xfb923c);
         this.soundSynth.playExplosion(1.1);
       }
@@ -273,7 +273,7 @@ export class WeaponSystem {
           this.physicsWorld.damageStructure(s, 185 * Math.max(0.25, f), { x: w.x, y: 4, z: w.z }, 85);
         }
       }
-      this.mapManager.damageVehiclesInRadius({ x: w.x, y: 2, z: w.z }, 32, 130, this.onVehicleDestroyed); this.npcSystem?.reactToBlast({ x: w.x, y: 2, z: w.z }, 32, Math.min(48, (130) * 0.45));
+      this.mapManager.damageVehiclesInRadius({ x: w.x, y: 2, z: w.z }, 32, 130, this.onVehicleDestroyed); this.mapManager.damageTreesInRadius?.({ x: w.x, y: 2, z: w.z }); this.npcSystem?.reactToBlast({ x: w.x, y: 2, z: w.z }, 32, Math.min(48, (130) * 0.45));
       if (w.age >= w.duration) { this.effectsGroup.remove(w.mesh); w.mesh.geometry.dispose(); w.mesh.material.dispose(); this.tsunamis.splice(i, 1); }
     }
     for (let i = this.nukes.length - 1; i >= 0; i--) {
@@ -282,7 +282,7 @@ export class WeaponSystem {
         this.effectsGroup.remove(n.mesh); this.nukes.splice(i, 1);
         const o = { x: n.x, y: 2, z: n.z };
         this.physicsWorld.applyExplosion(o, 48, 175, 250, false);
-        this.mapManager.damageVehiclesInRadius(o, 52, 180, this.onVehicleDestroyed); this.npcSystem?.reactToBlast(o, 52, Math.min(48, (180) * 0.45));
+        this.mapManager.damageVehiclesInRadius(o, 52, 180, this.onVehicleDestroyed); this.mapManager.damageTreesInRadius?.(o, 52, 180); this.npcSystem?.reactToBlast(o, 52, Math.min(48, (180) * 0.45));
         this._spawnShockwave(n.x, n.z, 54, 0xfef08a);
         this.soundSynth.playExplosion(1.9); if (this.onFlash) this.onFlash(); if (this.onShake) this.onShake(1.0);
       }
@@ -295,7 +295,7 @@ export class WeaponSystem {
         this.effectsGroup.remove(r.mesh); this.rods.splice(i, 1);
         const o = { x: r.x, y: 1.5, z: r.z };
         this.physicsWorld.applyExplosion(o, 38, 225, 340, false, 'kinetic');
-        this.mapManager.damageVehiclesInRadius(o, 42, 220, this.onVehicleDestroyed); this.npcSystem?.reactToBlast(o, 42, Math.min(48, (220) * 0.45));
+        this.mapManager.damageVehiclesInRadius(o, 42, 220, this.onVehicleDestroyed); this.mapManager.damageTreesInRadius?.(o, 42, 220); this.npcSystem?.reactToBlast(o, 42, Math.min(48, (220) * 0.45));
         this._spawnShockwave(r.x, r.z, 46, 0xf8fafc);
         this.soundSynth.playSonicBoom(); if (this.onFlash) this.onFlash(); if (this.onShake) this.onShake(1.0);
       }
@@ -332,7 +332,7 @@ export class WeaponSystem {
           this.physicsWorld.damageStructure(s, 110 * ff * dt, { x: t.x, y: 8, z: t.z }, 40 * ff);
         }
       }
-      this.mapManager.damageVehiclesInRadius({ x: t.x, y: 4, z: t.z }, 24, 55 * dt + 28, this.onVehicleDestroyed); this.npcSystem?.reactToBlast({ x: t.x, y: 4, z: t.z }, 24, Math.min(48, (55 * dt + 28) * 0.45));
+      this.mapManager.damageVehiclesInRadius({ x: t.x, y: 4, z: t.z }, 24, 55 * dt + 28, this.onVehicleDestroyed); this.mapManager.damageTreesInRadius?.({ x: t.x, y: 4, z: t.z }); this.npcSystem?.reactToBlast({ x: t.x, y: 4, z: t.z }, 24, Math.min(48, (55 * dt + 28) * 0.45));
       for (let d = 0; d < this.physicsWorld.debrisPool.length; d++) {
         const slot = this.physicsWorld.debrisPool[d]; if (!slot.active) continue;
         const p = slot.body.position; const dx = t.x - p.x; const dz = t.z - p.z; const dist = Math.hypot(dx, dz);
@@ -367,7 +367,7 @@ export class WeaponSystem {
           this.physicsWorld.damageStructure(s, 175 * falloff, q.origin, 65 * falloff, 'seismic');
         }
       }
-      this.mapManager.damageVehiclesInRadius(q.origin, q.radius, 60, this.onVehicleDestroyed); this.npcSystem?.reactToBlast(q.origin, q.radius, Math.min(48, (60) * 0.45));
+      this.mapManager.damageVehiclesInRadius(q.origin, q.radius, 60, this.onVehicleDestroyed); this.mapManager.damageTreesInRadius?.(q.origin, q.radius, 60); this.npcSystem?.reactToBlast(q.origin, q.radius, Math.min(48, (60) * 0.45));
       if (q.radius >= q.maxRadius) { this.effectsGroup.remove(q.mesh); q.mat.dispose(); this.quakes.splice(i, 1); }
     }
 
@@ -387,7 +387,7 @@ export class WeaponSystem {
       if (s.timer >= s.duration) {
         this.effectsGroup.remove(s.group); this.singularities.splice(i, 1);
         this.physicsWorld.applyExplosion(s.origin, 44, 180, 220, false);
-        this.mapManager.damageVehiclesInRadius(s.origin, 46, 180, this.onVehicleDestroyed); this.npcSystem?.reactToBlast(s.origin, 46, Math.min(48, (180) * 0.45));
+        this.mapManager.damageVehiclesInRadius(s.origin, 46, 180, this.onVehicleDestroyed); this.mapManager.damageTreesInRadius?.(s.origin, 46, 180); this.npcSystem?.reactToBlast(s.origin, 46, Math.min(48, (180) * 0.45));
         this._spawnShockwave(s.origin.x, s.origin.z, 46, 0xc084fc);
         this.soundSynth.playSingularity(true); if (this.onShake) this.onShake(0.95);
       }

@@ -20,9 +20,10 @@ export class NpcSystem {
     this.maleTorsoGeo = new THREE.BoxGeometry(1.18, 1.72, 0.62);
     this.femaleTorsoGeo = new THREE.ConeGeometry(0.88, 1.76, 10);
     this.legGeo = new THREE.BoxGeometry(0.36, 1.15, 0.38);
+    this.armGeo = new THREE.BoxGeometry(0.28, 1.05, 0.28);
     this.shadowGeo = new THREE.PlaneGeometry(2.2, 2.2);
     this.shadowGeo.rotateX(-Math.PI / 2);
-    this.geos.push(this.headGeo, this.maleTorsoGeo, this.femaleTorsoGeo, this.legGeo, this.shadowGeo);
+    this.geos.push(this.headGeo, this.maleTorsoGeo, this.femaleTorsoGeo, this.legGeo, this.armGeo, this.shadowGeo);
   }
 
   _getShadowTex() {
@@ -62,12 +63,14 @@ export class NpcSystem {
     torso.position.y = style === 'female' ? 1.98 : 2.02; g.add(torso);
     const legL = new THREE.Mesh(this.legGeo, mat); legL.position.set(-0.26, 0.58, 0);
     const legR = new THREE.Mesh(this.legGeo, mat); legR.position.set(0.26, 0.58, 0);
-    g.add(legL, legR);
+    const armL = new THREE.Mesh(this.armGeo, mat); armL.position.set(-0.78, 2.05, 0);
+    const armR = new THREE.Mesh(this.armGeo, mat); armR.position.set(0.78, 2.05, 0);
+    g.add(legL, legR, armL, armR);
     g.position.set(x, y, z);
     this.group.add(g);
 
     this.npcs.push({
-      group: g, legL, legR, homeX: x, homeY: y, homeZ: z, axis: walkAxis, range,
+      group: g, legL, legR, armL, armR, homeX: x, homeY: y, homeZ: z, axis: walkAxis, range,
       dir: Math.random() > 0.5 ? 1 : -1, speed: 2.8 + Math.random() * 1.6,
       phase: Math.random() * Math.PI * 2, vx: 0, vy: 0, vz: 0,
       ragdoll: false, ragTime: 0, fleeTime: 0,
@@ -156,7 +159,7 @@ export class NpcSystem {
     }
   }
 
-  update(dt, vehicles = null) {
+  update(dt, vehicles = null, playerPos = null) {
     if (vehicles) this.reactToVehicles(vehicles);
     const cDt = Math.min(dt, 0.05);
     for (let i = 0; i < this.npcs.length; i++) {
@@ -175,7 +178,37 @@ export class NpcSystem {
       if (n.fleeTime > 0) n.fleeTime = Math.max(0, n.fleeTime - cDt);
       n.phase += cDt * 8 * mult;
       const swing = Math.sin(n.phase) * 0.45;
-      n.legL.rotation.x = swing; n.legR.rotation.x = -swing;
+      // Player proximity interaction: bump shove + friendly wave when calm
+      let waving = false;
+      if (playerPos) {
+        const pdx = n.group.position.x - playerPos.x;
+        const pdz = n.group.position.z - playerPos.z;
+        const pdist = Math.hypot(pdx, pdz);
+        if (pdist < 2.4 && pdist > 0.01) {
+          n.group.position.x += (pdx / pdist) * 0.45;
+          n.group.position.z += (pdz / pdist) * 0.45;
+          n.fleeTime = Math.max(n.fleeTime, 1.4);
+        } else if (pdist < 13 && n.fleeTime <= 0) {
+          waving = true;
+          n.group.rotation.y = Math.atan2(-pdx, -pdz);
+          n.armR.rotation.x = -2.65 + Math.sin(n.phase * 2.2) * 0.35;
+          n.armL.rotation.x = 0.1;
+          n.legL.rotation.x = 0;
+          n.legR.rotation.x = 0;
+        }
+      }
+      if (!waving) {
+        n.legL.rotation.x = swing; n.legR.rotation.x = -swing;
+        if (n.fleeTime > 0) {
+          // Panicked sprint with raised arms
+          n.armL.rotation.x = -2.4 + swing * 0.4;
+          n.armR.rotation.x = -2.4 - swing * 0.4;
+        } else {
+          n.armL.rotation.x = -swing * 0.7;
+          n.armR.rotation.x = swing * 0.7;
+        }
+      }
+      if (waving) continue;
       if (n.axis === 'x') {
         n.group.position.x += n.dir * n.speed * mult * cDt;
         if (Math.abs(n.group.position.x - n.homeX) > n.range) n.dir *= -1;

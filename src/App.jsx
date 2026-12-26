@@ -89,7 +89,7 @@ export default function App() {
 
     const hemiLight = new THREE.HemisphereLight(0x3b82f6, 0x1e293b, 0.65);
     scene.add(hemiLight);
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.16);
+    const ambientLight = new THREE.AmbientLight(0xffe8c2, 0.34);
     scene.add(ambientLight);
     const sunLight = new THREE.DirectionalLight(0xbfd9ff, 1.05);
     sunLight.position.set(65, 110, 55);
@@ -157,8 +157,8 @@ export default function App() {
     if (fpsCtrl.setMapManager) fpsCtrl.setMapManager(mapManager);
     const npcSystem = new NpcSystem(scene);
     const applyLighting = (preset) => {
-      const targetHour = preset.isNight ? 22.5 : preset.id === 'desert' ? 16.5 : preset.id === 'harbor' ? 17.8 : preset.id === 'alpine' ? 10.5 : 13.5;
-      ambientLight.intensity = preset.isNight ? 0.14 : 0.18;
+      const targetHour = preset.isNight ? 21.8 : preset.id === 'alpine' ? 16.2 : 16.8;
+      ambientLight.intensity = preset.isNight ? 0.24 : 0.36;
       atmosphere.setTimeOfDay(targetHour);
       renderer.shadowMap.needsUpdate = true;
       setTimeOfDay(targetHour);
@@ -256,7 +256,7 @@ export default function App() {
       atmosphere.update(rawDt);
       if (atmosphere.autoCycle) renderer.shadowMap.needsUpdate = true;
       weaponSystem.update(scaledDt);
-      npcSystem.update(scaledDt, mapManager.vehicles);
+      npcSystem.update(scaledDt, mapManager.vehicles, fpsCtrl.enabled ? (drivingVehRef.current ? drivingVehRef.current.group.position : fpsCtrl.position) : null);
       mapManager.update(scaledDt, handleVehicleBoom);
       physicsWorld.step(scaledDt);
       renderer.render(scene, camera);
