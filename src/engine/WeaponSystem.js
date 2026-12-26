@@ -9,6 +9,10 @@ export const WEAPONS = [
   { id: 'napalm', label: 'Napalm', color: '#ef4444', cooldown: 2.4 },
   { id: 'tesla', label: 'Tesla Arc', color: '#60a5fa', cooldown: 1.6 },
   { id: 'tornado', label: 'Tornado', color: '#2dd4bf', cooldown: 3.2 },
+  { id: 'meteor', label: 'Meteors', color: '#fb923c', cooldown: 2.8 },
+  { id: 'freeze', label: 'Cryo', color: '#67e8f9', cooldown: 2.2 },
+  { id: 'railgun', label: 'Railgun', color: '#a3e635', cooldown: 1.5 },
+  { id: 'tsunami', label: 'Tsunami', color: '#0ea5e9', cooldown: 3.6 },
 ];
 
 export class WeaponSystem {
@@ -29,7 +33,7 @@ export class WeaponSystem {
     this.laserBeam = null; this.laserTimer = 0;
     this.laserOrigin = new THREE.Vector3(); this.laserDir = new THREE.Vector3(1, 0, 0);
     this.nukes = []; this.rods = []; this.napalmFires = []; this.lightningArcs = [];
-    this.tornados = []; this.shockwaves = []; this.quakes = []; this.singularities = [];
+    this.tornados = []; this.meteors = []; this.tsunamis = []; this.shockwaves = []; this.quakes = []; this.singularities = [];
     this._tmpVec = new THREE.Vector3();
     this._initAssets();
   }
@@ -71,6 +75,10 @@ export class WeaponSystem {
     else if (spec.id === 'napalm') this._fireNapalm(x, z);
     else if (spec.id === 'tesla') this._fireTesla(x, z);
     else if (spec.id === 'tornado') this._fireTornado(x, z);
+    else if (spec.id === 'meteor') this._fireMeteors(x, z);
+    else if (spec.id === 'freeze') this._fireCryo(x, z);
+    else if (spec.id === 'railgun') this._fireRailgun(x, z);
+    else if (spec.id === 'tsunami') this._fireTsunami(x, z);
   }
 
   _fireLaser(x, z) {
@@ -123,6 +131,61 @@ export class WeaponSystem {
       prev = target;
     });
     if (this.onShake) this.onShake(0.45);
+  }
+  _fireMeteors(x, z) {
+    this.soundSynth.playClusterDrop();
+    for (let i = 0; i < 6; i++) {
+      const m = new THREE.Mesh(this.nukeGeo, this.nukeMat);
+      const tx = x + (Math.random() - 0.5) * 44;
+      const tz = z + (Math.random() - 0.5) * 44;
+      m.position.set(tx - 32, 95 + i * 16, tz - 22);
+      this.effectsGroup.add(m);
+      this.meteors.push({ mesh: m, tx, tz, vx: 38, vy: -95, vz: 26 });
+    }
+  }
+  _fireCryo(x, z) {
+    const r = 34;
+    this.physicsWorld.spawnParticles(x, 6, z, 28, { color: 0x67e8f9, altColor: 0xe0f2fe, speed: 24, size: 1.8, maxLife: 0.9, gravity: -4 });
+    this._spawnShockwave(x, z, r, 0x67e8f9);
+    for (const s of this.physicsWorld.structures.values()) {
+      if (s.destroyed) continue;
+      const d = Math.hypot(s.position.x - x, s.position.z - z);
+      if (d <= r) {
+        const f = this.physicsWorld.getDistanceFalloff(d, r, 1.6);
+        this.physicsWorld.damageStructure(s, 130 * f, { x, y: 2, z }, 38 * f);
+      }
+    }
+    this.soundSynth.playTeslaArc();
+    if (this.onShake) this.onShake(0.45);
+  }
+  _fireRailgun(x, z) {
+    const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x - 140, 8, z), new THREE.Vector3(x + 140, 8, z)]);
+    const mat = new THREE.LineBasicMaterial({ color: 0xa3e635 });
+    const line = new THREE.Line(geo, mat);
+    this.effectsGroup.add(line);
+    this.lightningArcs.push({ line, geo, mat, age: 0, duration: 0.35 });
+    for (const s of this.physicsWorld.structures.values()) {
+      if (s.destroyed) continue;
+      if (Math.abs(s.position.z - z) <= 10) {
+        const d = Math.abs(s.position.x - x);
+        const f = this.physicsWorld.getDistanceFalloff(d, 140, 1.1);
+        this.physicsWorld.damageStructure(s, 260 * f, { x, y: 8, z }, 120 * f);
+      }
+    }
+    this.mapManager.damageVehiclesInRadius({ x, y: 2, z }, 20, 140, 140, this.onVehicleDestroyed);
+    this.soundSynth.playSonicBoom();
+    if (this.onShake) this.onShake(0.7);
+  }
+  _fireTsunami(x, z) {
+    const wall = new THREE.Mesh(
+      new THREE.BoxGeometry(88, 18, 8),
+      new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.78 })
+    );
+    wall.position.set(x, 9, z - 60);
+    this.effectsGroup.add(wall);
+    this.tsunamis.push({ mesh: wall, x, z: z - 60, vz: 52, age: 0, duration: 3.2, hitIds: new Set() });
+    this.soundSynth.playTornadoWind();
+    if (this.onShake) this.onShake(0.65);
   }
   _fireTornado(x, z) {
     const group = new THREE.Group(); const rings = [];
@@ -187,6 +250,31 @@ export class WeaponSystem {
       if (this.laserTimer <= 0) { this.laserBeam.visible = false; this.soundSynth.stopLaser(); }
     }
 
+    for (let i = this.meteors.length - 1; i >= 0; i--) {
+      const m = this.meteors[i];
+      m.mesh.position.x += m.vx * dt; m.mesh.position.y += m.vy * dt; m.mesh.position.z += m.vz * dt;
+      if (m.mesh.position.y <= 1.5) {
+        const p = { x: m.mesh.position.x, y: 1.5, z: m.mesh.position.z };
+        this.effectsGroup.remove(m.mesh); this.meteors.splice(i, 1);
+        this.physicsWorld.applyExplosion(p, 24, 125, 165, false);
+        this.mapManager.damageVehiclesInRadius(p, 26, 130, 140, this.onVehicleDestroyed);
+        this._spawnShockwave(p.x, p.z, 28, 0xfb923c);
+        this.soundSynth.playExplosion(1.1);
+      }
+    }
+    for (let i = this.tsunamis.length - 1; i >= 0; i--) {
+      const w = this.tsunamis[i]; w.age += dt; w.z += w.vz * dt; w.mesh.position.z = w.z;
+      for (const s of this.physicsWorld.structures.values()) {
+        if (s.destroyed || w.hitIds.has(s.id)) continue;
+        if (Math.abs(s.position.x - w.x) <= 44 && Math.abs(s.position.z - w.z) <= 8 && s.position.y < 18) {
+          w.hitIds.add(s.id);
+          const f = this.physicsWorld.getDistanceFalloff(w.age, w.duration, 1.2);
+          this.physicsWorld.damageStructure(s, 185 * Math.max(0.25, f), { x: w.x, y: 4, z: w.z }, 85);
+        }
+      }
+      this.mapManager.damageVehiclesInRadius({ x: w.x, y: 2, z: w.z }, 32, 130, 100, this.onVehicleDestroyed);
+      if (w.age >= w.duration) { this.effectsGroup.remove(w.mesh); w.mesh.geometry.dispose(); w.mesh.material.dispose(); this.tsunamis.splice(i, 1); }
+    }
     for (let i = this.nukes.length - 1; i >= 0; i--) {
       const n = this.nukes[i]; n.vy -= 52 * dt; n.mesh.position.y += n.vy * dt;
       if (n.mesh.position.y <= 1.2) {
@@ -309,7 +397,7 @@ export class WeaponSystem {
     this.cooldowns.clear();
     if (this.laserBeam) this.laserBeam.visible = false;
     this.laserTimer = 0; this.soundSynth.stopLaser();
-    [this.nukes, this.rods, this.tornados, this.singularities].forEach((arr) => { arr.forEach((item) => this.effectsGroup.remove(item.mesh || item.group)); arr.length = 0; });
+    [this.nukes, this.rods, this.meteors, this.tsunamis, this.tornados, this.singularities].forEach((arr) => { arr.forEach((item) => this.effectsGroup.remove(item.mesh || item.group)); arr.length = 0; });
     this.napalmFires.length = 0;
     this.lightningArcs.forEach((a) => { this.effectsGroup.remove(a.line); a.geo.dispose(); a.mat.dispose(); }); this.lightningArcs.length = 0;
     [this.shockwaves, this.quakes].forEach((arr) => { arr.forEach((item) => { this.effectsGroup.remove(item.mesh); item.mat.dispose(); }); arr.length = 0; });

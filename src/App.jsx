@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import {
-  Crosshair, Bomb, Activity, Orbit, ArrowDownToLine, Flame, Zap, Wind,
+  Crosshair, Bomb, Activity, Orbit, ArrowDownToLine, Flame, Zap, Wind, Sparkles, Snowflake, MoveRight, Waves,
   Map as MapIcon, Move, RotateCcw, Video, VideoOff, Volume2, VolumeX, Car, X,
 } from 'lucide-react';
 import { PhysicsWorld } from './engine/PhysicsWorld.js';
@@ -12,7 +12,7 @@ import { SoundSynth } from './engine/SoundSynth.js';
 
 const WEAPON_ICONS = {
   laser: Crosshair, nuke: Bomb, quake: Activity, blackhole: Orbit,
-  rod: ArrowDownToLine, napalm: Flame, tesla: Zap, tornado: Wind,
+  rod: ArrowDownToLine, napalm: Flame, tesla: Zap, tornado: Wind, meteor: Sparkles, freeze: Snowflake, railgun: MoveRight, tsunami: Waves,
 };
 
 export default function App() {

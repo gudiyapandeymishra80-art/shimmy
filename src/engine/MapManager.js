@@ -24,6 +24,10 @@ export class MapManager {
     this.disposableTextures = [];
     this.vehicles = [];
     this.policeBars = [];
+    this.oceanGeo = null;
+    this.oceanBaseY = null;
+    this.skyGroup = new THREE.Group();
+    this.scene.add(this.skyGroup);
     this.currentMapId = null;
     this._idCounter = 0;
     this._blinkTime = 0;
@@ -379,12 +383,62 @@ export class MapManager {
     helis.forEach(([s, e, sp]) => this._spawnVehicle('heli', s, e, sp));
   }
 
+  _buildSky(preset) {
+    while (this.skyGroup.children.length > 0) this.skyGroup.remove(this.skyGroup.children[0]);
+    if (preset.isNight) {
+      // Twinkling star field dome
+      const count = 600;
+      const positions = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.random() * Math.PI * 0.46;
+        const r = 420;
+        positions[i * 3] = Math.sin(phi) * Math.cos(theta) * r;
+        positions[i * 3 + 1] = Math.cos(phi) * r + 40;
+        positions[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * r;
+      }
+      const sGeo = this._trackGeo(new THREE.BufferGeometry());
+      sGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const sMat = this._trackMat(new THREE.PointsMaterial({ color: 0xe2e8f0, size: 2.2, sizeAttenuation: true, fog: false }));
+      this.skyGroup.add(new THREE.Points(sGeo, sMat));
+
+      // Glowing Moon + soft halo
+      const moon = new THREE.Mesh(
+        this._trackGeo(new THREE.SphereGeometry(18, 20, 20)),
+        this._trackMat(new THREE.MeshBasicMaterial({ color: 0xfef9c3, fog: false }))
+      );
+      moon.position.set(-160, 175, -260);
+      const halo = new THREE.Mesh(
+        this._trackGeo(new THREE.CircleGeometry(34, 24)),
+        this._trackMat(new THREE.MeshBasicMaterial({ color: 0xbfd9ff, transparent: true, opacity: 0.18, fog: false, depthWrite: false, blending: THREE.AdditiveBlending }))
+      );
+      halo.position.copy(moon.position);
+      halo.lookAt(0, 0, 0);
+      this.skyGroup.add(moon, halo);
+    } else {
+      // Bright daytime Sun + corona
+      const sun = new THREE.Mesh(
+        this._trackGeo(new THREE.SphereGeometry(22, 20, 20)),
+        this._trackMat(new THREE.MeshBasicMaterial({ color: 0xfffbeb, fog: false }))
+      );
+      sun.position.set(150, 195, -250);
+      const corona = new THREE.Mesh(
+        this._trackGeo(new THREE.CircleGeometry(46, 24)),
+        this._trackMat(new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.28, fog: false, depthWrite: false, blending: THREE.AdditiveBlending }))
+      );
+      corona.position.copy(sun.position);
+      corona.lookAt(0, 0, 0);
+      this.skyGroup.add(sun, corona);
+    }
+  }
+
   loadMap(mapId) {
     const preset = MAP_PRESETS.find((m) => m.id === mapId) || MAP_PRESETS[0];
     this.clearMap();
     this.currentMapId = preset.id;
     this.scene.background = new THREE.Color(preset.skyColor);
     this.scene.fog = new THREE.FogExp2(preset.fogColor, preset.fogDensity);
+    this._buildSky(preset);
 
     if (preset.id === 'downtown') this._buildDowntown(preset.isNight);
     else if (preset.id === 'harbor') this._buildHarbor(preset.isNight);
@@ -463,29 +517,71 @@ export class MapManager {
   }
 
   _buildCoastal() {
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(360, 190)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.95 })), 0, 0, -60, -Math.PI / 2);
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(420, 220)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.18, metalness: 0.3 })), 0, -0.22, 120, -Math.PI / 2);
-    this._addRoadGrid(false, 0x64748b, 0xfef9c3);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(900, 220)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.95 })), 0, 0, -108, -Math.PI / 2);
+
+    // Animated ocean waves (subdivided plane displaced smoothly in update())
+    const oGeo = this._trackGeo(new THREE.PlaneGeometry(900, 320, 44, 24));
+    oGeo.rotateX(-Math.PI / 2);
+    const oMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.2, metalness: 0.35, flatShading: true }));
+    const ocean = new THREE.Mesh(oGeo, oMat);
+    ocean.position.set(0, -0.35, 162);
+    this.mapGroup.add(ocean);
+    this.oceanGeo = oGeo;
+
+    // Crisp white shoreline foam strip
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(900, 4.5)), this._trackMat(new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.85 })), 0, 0.08, 2.2, -Math.PI / 2);
+
+    // Land-only coastal avenue (no road crossing ocean!)
+    const roadMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.86 }));
+    this._addStatic(this._trackGeo(new THREE.BoxGeometry(760, 0.08, 12)), roadMat, 0, 0.05, -18);
+    this._addStatic(this._trackGeo(new THREE.BoxGeometry(12, 0.08, 200)), roadMat, -60, 0.05, -118);
+    this._addStatic(this._trackGeo(new THREE.BoxGeometry(12, 0.08, 200)), roadMat, 60, 0.05, -118);
 
     const h1 = this._createFacadeMaterial('#f8fafc', ['#38bdf8', '#e0f2fe', '#fef08a'], false, 5, 3);
     const h2 = this._createFacadeMaterial('#fda4af', ['#ffffff', '#bae6fd'], false, 4, 3);
     const trim = this._trackMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }));
-    [[-34, -30, 4, 20], [34, -30, 5, 22], [-88, -32, 4, 18], [88, -32, 4, 18], [-32, -88, 5, 20], [32, -88, 4, 18]].forEach(([x, z, tiers, w]) => {
+    [[-34, -44, 4, 20], [34, -44, 5, 22], [-96, -44, 4, 18], [96, -44, 4, 18], [-32, -96, 5, 20], [32, -96, 4, 18]].forEach(([x, z, tiers, w]) => {
       const top = this._buildTower(x, z, tiers, w, 14, 7, [h1, h2], trim, false, [0xf8fafc, 0xfb7185], 'hotel');
       this._addDome({ prefix: 'pav', x, y: tiers * 7, z, r: 4.2, material: trim, supportedBy: top });
     });
 
-    const wood = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 }));
+    // Remastered wooden piers with submerged pilings, side railings & warm lanterns
+    const wood = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.85 }));
+    const railMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.6 }));
+    const lanternMat = this._trackMat(new THREE.MeshBasicMaterial({ color: 0xfde68a }));
     [-36, 36].forEach((px) => {
       let prev = null;
-      for (let s = 0; s < 5; s++) {
-        const z = 24 + s * 12;
-        const post = this._addBox({ prefix: 'ppst', x: px, y: 1.5, z, w: 6.5, h: 3, d: 2.4, material: wood, type: 'pier', hp: 45 });
-        this._addBox({ prefix: 'pdeck', x: px, y: 3.5, z, w: 9.5, h: 1.1, d: 11.4, material: wood, type: 'pier', hp: 40, supportedBy: prev || post });
+      for (let s = 0; s < 6; s++) {
+        const z = 12 + s * 12;
+        const post = this._addBox({ prefix: 'ppst', x: px, y: 1.2, z, w: 8.5, h: 4.6, d: 2.0, material: wood, type: 'pier', hp: 50 });
+        this._addBox({ prefix: 'pdeck', x: px, y: 3.8, z, w: 10.5, h: 1.0, d: 11.6, material: wood, type: 'pier', hp: 45, supportedBy: prev || post });
+        // Side railings + lantern posts
+        [-4.9, 4.9].forEach((ox) => {
+          const rMesh = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(0.35, 1.1, 11.6)), railMat);
+          rMesh.position.set(px + ox, 4.85, z);
+          this.mapGroup.add(rMesh);
+          if (s % 2 === 1) {
+            const lp = new THREE.Mesh(this._trackGeo(new THREE.SphereGeometry(0.45, 8, 8)), lanternMat);
+            lp.position.set(px + ox, 5.8, z);
+            this.mapGroup.add(lp);
+          }
+        });
         prev = post;
       }
     });
-    this._populateTraffic(36);
+
+    // Coastal-only land traffic (never drives into ocean!)
+    const coastalLanes = [
+      ['car', { x: -165, y: 0.1, z: -15 }, { x: 165, y: 0.1, z: -15 }, 0.07],
+      ['police', { x: 165, y: 0.1, z: -21 }, { x: -165, y: 0.1, z: -21 }, 0.08],
+      ['car', { x: -63, y: 0.1, z: -190 }, { x: -63, y: 0.1, z: -24 }, 0.065],
+      ['truck', { x: 57, y: 0.1, z: -24 }, { x: 57, y: 0.1, z: -190 }, 0.048],
+    ];
+    coastalLanes.forEach(([k, s, e, sp], i) => {
+      this._spawnVehicle(k, s, e, sp);
+      this.vehicles[this.vehicles.length - 1].t = (i * 0.27) % 1;
+    });
+    this._spawnVehicle('heli', { x: -110, y: 36, z: -40 }, { x: 110, y: 36, z: 30 }, 0.055);
   }
 
   _buildCyberpunk() {
@@ -597,16 +693,51 @@ export class MapManager {
       this.policeBars[i].bBar.visible = !flash;
     }
 
+    // Animate ocean wave swells on Coastal Resort
+    if (this.oceanGeo) {
+      const pos = this.oceanGeo.attributes.position;
+      const t = this._blinkTime * 2.1;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const z = pos.getZ(i);
+        pos.setY(i, Math.sin(x * 0.04 + t) * 0.85 + Math.cos(z * 0.06 + t * 1.3) * 0.65);
+      }
+      pos.needsUpdate = true;
+    }
+
     for (let i = 0; i < this.vehicles.length; i++) {
       const v = this.vehicles[i];
       if (v.destroyed) continue;
       if (v.rotor) v.rotor.rotation.y += dt * 24;
       if (v.tailRotor) v.tailRotor.rotation.x += dt * 30;
       if (!v.detached) {
-        v.t += dt * v.speed * v.dir;
-        if (v.t >= 1) { v.t = 1; v.dir = -1; v.group.lookAt(v.start); }
-        else if (v.t <= 0) { v.t = 0; v.dir = 1; v.group.lookAt(v.end); }
-        v.group.position.lerpVectors(v.start, v.end, v.t);
+        // Yield / brake if another ground vehicle is directly ahead or crossing closely
+        let blocked = false;
+        if (v.kind !== 'heli') {
+          const vp = v.group.position;
+          const fx = (v.end.x - v.start.x) * v.dir;
+          const fz = (v.end.z - v.start.z) * v.dir;
+          const fl = Math.hypot(fx, fz) || 1;
+          const ux = fx / fl, uz = fz / fl;
+          for (let j = 0; j < this.vehicles.length; j++) {
+            if (i === j) continue;
+            const o = this.vehicles[j];
+            if (o.destroyed || o.detached || o.kind === 'heli') continue;
+            const dx = o.group.position.x - vp.x;
+            const dz = o.group.position.z - vp.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist < 14.5) {
+              const ahead = dx * ux + dz * uz;
+              if (ahead > 2.2) { blocked = true; break; }
+            }
+          }
+        }
+        if (!blocked) {
+          v.t += dt * v.speed * v.dir;
+          if (v.t >= 1) { v.t = 1; v.dir = -1; v.group.lookAt(v.start); }
+          else if (v.t <= 0) { v.t = 0; v.dir = 1; v.group.lookAt(v.end); }
+          v.group.position.lerpVectors(v.start, v.end, v.t);
+        }
       } else if (v.body) {
         v.airTime += dt;
         v.group.position.set(v.body.position.x, v.body.position.y, v.body.position.z);
@@ -625,6 +756,7 @@ export class MapManager {
     }
     this.vehicles.length = 0;
     this.policeBars.length = 0;
+    this.oceanGeo = null;
     while (this.vehicleGroup.children.length > 0) this.vehicleGroup.remove(this.vehicleGroup.children[0]);
     while (this.mapGroup.children.length > 0) this.mapGroup.remove(this.mapGroup.children[0]);
     for (let i = 0; i < this.disposableGeometries.length; i++) this.disposableGeometries[i].dispose();
@@ -639,5 +771,6 @@ export class MapManager {
     this.clearMap();
     this.scene.remove(this.mapGroup);
     this.scene.remove(this.vehicleGroup);
+    this.scene.remove(this.skyGroup);
   }
 }
