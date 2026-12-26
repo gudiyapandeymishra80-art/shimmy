@@ -69,7 +69,7 @@ export default function App() {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(50, initial.w / initial.h, 0.5, 950);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.45)));
     renderer.setSize(initial.w, initial.h);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;

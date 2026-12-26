@@ -427,6 +427,7 @@ export class MapManager {
     else if (preset.id === 'cyberpunk') this._buildCyberpunk();
     else if (preset.id === 'desert') this._buildDesert();
     else this._buildAlpine(preset.isNight);
+    this._buildDenseSkyline(mapId);
     return preset;
   }
 
@@ -731,5 +732,47 @@ export class MapManager {
     this.scene.remove(this.mapGroup);
     this.scene.remove(this.vehicleGroup);
     this.scene.remove(this.skyGroup);
+  }
+
+  _buildDenseSkyline(mapId) {
+    const palette = {
+      downtown:  [0x1e293b, 0x334155, 0x0f172a],
+      harbor:    [0x27303f, 0x3b4252, 0x1e2430],
+      coastal:   [0xcbd5e1, 0x94a3b8, 0xe2e8f0],
+      cyberpunk: [0x1a1033, 0x2e1065, 0x0f172a],
+      desert:    [0xb08968, 0x9c6644, 0x7f5539],
+      alpine:    [0x334155, 0x475569, 0x1e293b],
+    };
+    const cols = palette[mapId] || palette.downtown;
+    const count = 96;
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    const inst = new THREE.InstancedMesh(geo, mat, count);
+    inst.receiveShadow = false;
+    inst.castShadow = false;
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+
+    for (let i = 0; i < count; i++) {
+      const ring = i < 48 ? 165 : 235;
+      const angle = ((i % 48) / 48) * Math.PI * 2 + (i >= 48 ? 0.065 : 0);
+      const jitter = ((i * 37) % 32) - 16;
+      const r = ring + jitter;
+      const x = Math.cos(angle) * r;
+      const z = Math.sin(angle) * r;
+      const w = 16 + ((i * 19) % 18);
+      const d = 16 + ((i * 23) % 18);
+      const h = (i >= 48 ? 38 : 24) + ((i * 41) % 68);
+      dummy.position.set(x, h * 0.5, z);
+      dummy.scale.set(w, h, d);
+      dummy.rotation.set(0, (i % 4) * 0.12, 0);
+      dummy.updateMatrix();
+      inst.setMatrixAt(i, dummy.matrix);
+      color.setHex(cols[i % cols.length]);
+      inst.setColorAt(i, color);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    this.mapGroup.add(inst);
   }
 }

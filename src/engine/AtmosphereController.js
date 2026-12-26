@@ -1,30 +1,29 @@
 import * as THREE from 'three';
 
 const SKY_KEYS = [
-  { h: 0,  bg: 0x050914, fog: 0x080f20, sun: 0x7aa2f7, hemiSky: 0x1d2b4a, hemiGnd: 0x0b1020, ray: 0.0,  sunI: 0.55, hemiI: 0.45, hazeBase: 0.0028 },
-  { h: 5,  bg: 0x0e1830, fog: 0x16223c, sun: 0x8ea9e6, hemiSky: 0x2c3f6b, hemiGnd: 0x141824, ray: 0.15, sunI: 0.75, hemiI: 0.52, hazeBase: 0.0034 },
-  { h: 6.5,bg: 0xef9a6b, fog: 0xf4b183, sun: 0xffb370, hemiSky: 0xffcfa3, hemiGnd: 0x3b2f35, ray: 0.95, sunI: 2.35, hemiI: 0.65, hazeBase: 0.0042 },
-  { h: 9,  bg: 0x6ab4f5, fog: 0x9fd0fa, sun: 0xfff0d4, hemiSky: 0xaed8ff, hemiGnd: 0x454f5b, ray: 0.75, sunI: 2.85, hemiI: 0.78, hazeBase: 0.0026 },
-  { h: 12, bg: 0x5aa9f0, fog: 0x9dcdf7, sun: 0xfff7e8, hemiSky: 0xbfe2ff, hemiGnd: 0x47505c, ray: 0.62, sunI: 3.1,  hemiI: 0.85, hazeBase: 0.0022 },
-  { h: 16, bg: 0x72b0ea, fog: 0xb7d4ec, sun: 0xffe4bd, hemiSky: 0xc2d8ee, hemiGnd: 0x4b4a46, ray: 0.85, sunI: 2.75, hemiI: 0.74, hazeBase: 0.0029 },
-  { h: 18, bg: 0xd96e4a, fog: 0xe39468, sun: 0xff9452, hemiSky: 0xffb085, hemiGnd: 0x32232c, ray: 1.0,  sunI: 2.45, hemiI: 0.58, hazeBase: 0.0044 },
-  { h: 19.5,bg:0x2b244d, fog: 0x3a2f5c, sun: 0xff7b66, hemiSky: 0x564682, hemiGnd: 0x161423, ray: 0.3,  sunI: 1.05, hemiI: 0.48, hazeBase: 0.0036 },
-  { h: 21.5,bg:0x070d1c, fog: 0x0b1429, sun: 0x7aa2f7, hemiSky: 0x1e2e52, hemiGnd: 0x0b1020, ray: 0.0,  sunI: 0.6,  hemiI: 0.45, hazeBase: 0.0028 },
-  { h: 24, bg: 0x050914, fog: 0x080f20, sun: 0x7aa2f7, hemiSky: 0x1d2b4a, hemiGnd: 0x0b1020, ray: 0.0,  sunI: 0.55, hemiI: 0.45, hazeBase: 0.0028 },
+  { h: 0,    bg: 0x050914, fog: 0x080f20, sun: 0x7aa2f7, hemiSky: 0x1d2b4a, hemiGnd: 0x0b1020, ray: 0.0,  sunI: 0.55, hemiI: 0.45, hazeBase: 0.0028, cloud: 0x26324d },
+  { h: 5,    bg: 0x0e1830, fog: 0x16223c, sun: 0x8ea9e6, hemiSky: 0x2c3f6b, hemiGnd: 0x141824, ray: 0.14, sunI: 0.78, hemiI: 0.52, hazeBase: 0.0033, cloud: 0x4b587a },
+  { h: 6.5,  bg: 0xef9a6b, fog: 0xf4b183, sun: 0xffb370, hemiSky: 0xffcfa3, hemiGnd: 0x3b2f35, ray: 0.9,  sunI: 2.35, hemiI: 0.65, hazeBase: 0.0038, cloud: 0xffcca3 },
+  { h: 9,    bg: 0x6ab4f5, fog: 0x9fd0fa, sun: 0xfff0d4, hemiSky: 0xaed8ff, hemiGnd: 0x454f5b, ray: 0.7,  sunI: 2.85, hemiI: 0.78, hazeBase: 0.0024, cloud: 0xffffff },
+  { h: 12,   bg: 0x5aa9f0, fog: 0x9dcdf7, sun: 0xfff7e8, hemiSky: 0xbfe2ff, hemiGnd: 0x47505c, ray: 0.58, sunI: 3.1,  hemiI: 0.85, hazeBase: 0.0020, cloud: 0xffffff },
+  { h: 16,   bg: 0x72b0ea, fog: 0xb7d4ec, sun: 0xffe4bd, hemiSky: 0xc2d8ee, hemiGnd: 0x4b4a46, ray: 0.8,  sunI: 2.75, hemiI: 0.74, hazeBase: 0.0027, cloud: 0xfff0dc },
+  { h: 18,   bg: 0xd96e4a, fog: 0xe39468, sun: 0xff9452, hemiSky: 0xffb085, hemiGnd: 0x32232c, ray: 0.95, sunI: 2.45, hemiI: 0.58, hazeBase: 0.0040, cloud: 0xffb38a },
+  { h: 19.5, bg: 0x2b244d, fog: 0x3a2f5c, sun: 0xff7b66, hemiSky: 0x564682, hemiGnd: 0x161423, ray: 0.25, sunI: 1.05, hemiI: 0.48, hazeBase: 0.0033, cloud: 0x6b4d78 },
+  { h: 21.5, bg: 0x070d1c, fog: 0x0b1429, sun: 0x7aa2f7, hemiSky: 0x1e2e52, hemiGnd: 0x0b1020, ray: 0.0,  sunI: 0.6,  hemiI: 0.45, hazeBase: 0.0028, cloud: 0x2b3a5c },
+  { h: 24,   bg: 0x050914, fog: 0x080f20, sun: 0x7aa2f7, hemiSky: 0x1d2b4a, hemiGnd: 0x0b1020, ray: 0.0,  sunI: 0.55, hemiI: 0.45, hazeBase: 0.0028, cloud: 0x26324d },
 ];
 
 function createRayTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
-  canvas.height = 256;
+  canvas.height = 192;
   const ctx = canvas.getContext('2d');
-  const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, 'rgba(255, 240, 200, 0.55)');
-  grad.addColorStop(0.35, 'rgba(255, 224, 168, 0.24)');
-  grad.addColorStop(0.8, 'rgba(255, 210, 145, 0.06)');
+  const grad = ctx.createLinearGradient(0, 0, 0, 192);
+  grad.addColorStop(0.0, 'rgba(255, 240, 200, 0.5)');
+  grad.addColorStop(0.4, 'rgba(255, 224, 168, 0.22)');
   grad.addColorStop(1.0, 'rgba(255, 210, 145, 0.0)');
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 64, 256);
+  ctx.fillRect(0, 0, 64, 192);
   const tex = new THREE.CanvasTexture(canvas);
   tex.needsUpdate = true;
   return tex;
@@ -32,16 +31,16 @@ function createRayTexture() {
 
 function createHaloTexture() {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
+  canvas.width = 192;
+  canvas.height = 192;
   const ctx = canvas.getContext('2d');
-  const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 128);
+  const g = ctx.createRadialGradient(96, 96, 6, 96, 96, 96);
   g.addColorStop(0.0, 'rgba(255, 250, 230, 0.95)');
-  g.addColorStop(0.22, 'rgba(255, 220, 150, 0.55)');
-  g.addColorStop(0.55, 'rgba(255, 190, 110, 0.16)');
+  g.addColorStop(0.24, 'rgba(255, 220, 150, 0.52)');
+  g.addColorStop(0.58, 'rgba(255, 190, 110, 0.14)');
   g.addColorStop(1.0, 'rgba(255, 180, 90, 0.0)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, 192, 192);
   const tex = new THREE.CanvasTexture(canvas);
   tex.needsUpdate = true;
   return tex;
@@ -52,14 +51,13 @@ export class AtmosphereController {
     this.scene = scene;
     this.renderer = renderer;
 
-    this.hour = options.initialHour ?? 16.5; // Warm golden late-afternoon start
-    this.hazeAmount = options.haze ?? 0.55;
-    this.godrayAmount = options.godrays ?? 0.72;
-    this.contrast = options.contrast ?? 1.22;
+    this.hour = options.initialHour ?? 16.5;
+    this.hazeAmount = options.haze ?? 0.52;
+    this.godrayAmount = options.godrays ?? 0.68;
+    this.contrast = options.contrast ?? 1.24;
     this.autoCycle = false;
-    this.cycleSpeed = options.cycleSpeed ?? 0.35; // hours per second when auto-playing
+    this.cycleSpeed = options.cycleSpeed ?? 0.35;
 
-    // Enable filmic contrast tone mapping
     if (this.renderer) {
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = this.contrast;
@@ -69,7 +67,6 @@ export class AtmosphereController {
     this.group.name = 'atmosphere-fx';
     this.scene.add(this.group);
 
-    // Find existing main lights or create dedicated ones
     this.dirLight = this.scene.children.find((c) => c.isDirectionalLight) || null;
     this.hemiLight = this.scene.children.find((c) => c.isHemisphereLight) || null;
     if (!this.dirLight) {
@@ -81,23 +78,25 @@ export class AtmosphereController {
       this.scene.add(this.hemiLight);
     }
 
-    this.fog = new THREE.FogExp2(0xb7d4ec, 0.0028);
+    this.fog = new THREE.FogExp2(0xb7d4ec, 0.0026);
     this.scene.fog = this.fog;
 
-    // Temp colors to avoid per-frame allocations
+    // Reusable scratch objects (zero per-frame GC allocations)
     this._bgCol = new THREE.Color();
     this._fogCol = new THREE.Color();
     this._sunCol = new THREE.Color();
     this._hemiSkyCol = new THREE.Color();
     this._hemiGndCol = new THREE.Color();
+    this._cloudCol = new THREE.Color();
     this._tmpA = new THREE.Color();
     this._tmpB = new THREE.Color();
-    this._up = new THREE.Vector3(0, 1, 0);
+    this._negY = new THREE.Vector3(0, -1, 0);
     this._rayDir = new THREE.Vector3();
     this._sunPos = new THREE.Vector3();
     this._targetPos = new THREE.Vector3();
+    this._dummy = new THREE.Object3D();
 
-    // Sun halo sprite
+    // Sun halo
     this._haloTex = createHaloTexture();
     this._haloMat = new THREE.SpriteMaterial({
       map: this._haloTex,
@@ -108,44 +107,101 @@ export class AtmosphereController {
       fog: false,
     });
     this._sunHalo = new THREE.Sprite(this._haloMat);
-    this._sunHalo.scale.set(170, 170, 1);
+    this._sunHalo.scale.set(165, 165, 1);
     this.group.add(this._sunHalo);
 
-    // Volumetric-style godray beam shafts
+    // Lightweight 5-beam godrays (reduced overdraw for 60fps on foot)
     this._rayTex = createRayTexture();
     this._rayMat = new THREE.MeshBasicMaterial({
       map: this._rayTex,
       color: 0xffdf9e,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.2,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       depthWrite: false,
       fog: false,
     });
-
+    this._beamGeo = new THREE.ConeGeometry(34, 330, 8, 1, true);
+    this._beamGeo.translate(0, -165, 0);
     this._beams = [];
-    this._beamGeo = new THREE.ConeGeometry(34, 340, 12, 1, true);
-    this._beamGeo.translate(0, -170, 0); // Apex sits at origin (sun side)
-
-    const beamOffsets = [
-      { x: -120, z: -60, s: 1.05 },
-      { x: -65,  z: 25,  s: 0.9 },
-      { x: -10,  z: -20, s: 1.2 },
-      { x: 42,   z: 45,  s: 0.95 },
-      { x: 95,   z: -40, s: 1.0 },
-      { x: 140,  z: 20,  s: 0.85 },
-      { x: 0,    z: 85,  s: 1.1 },
+    const offsets = [
+      { x: -115, z: -45, s: 1.0 },
+      { x: -45,  z: 25,  s: 0.95 },
+      { x: 10,   z: -20, s: 1.15 },
+      { x: 75,   z: 35,  s: 0.95 },
+      { x: 130,  z: -30, s: 0.9 },
     ];
-    for (const o of beamOffsets) {
-      const mesh = new THREE.Mesh(this._beamGeo, this._rayMat);
-      mesh.userData.offset = o;
-      this.group.add(mesh);
-      this._beams.push(mesh);
+    for (const o of offsets) {
+      const m = new THREE.Mesh(this._beamGeo, this._rayMat);
+      m.userData.offset = o;
+      m.frustumCulled = false;
+      this.group.add(m);
+      this._beams.push(m);
     }
+
+    // Single-draw-call InstancedMesh drifting clouds that react to sun & sky lights
+    this._initClouds();
 
     this._timeAcc = 0;
     this._applyLighting();
+  }
+
+  _initClouds() {
+    this._cloudPuffs = [];
+    const clusterCount = 16;
+    for (let i = 0; i < clusterCount; i++) {
+      const cx = (i / clusterCount) * 760 - 380 + ((i * 73) % 60 - 30);
+      const cy = 96 + (i % 4) * 18;
+      const cz = -280 + ((i * 137) % 520);
+      const speed = 3.2 + (i % 3) * 1.4;
+      const puffs = 4 + (i % 2);
+      for (let p = 0; p < puffs; p++) {
+        this._cloudPuffs.push({
+          cx,
+          cy: cy + (p % 2 === 0 ? 0 : 4.5),
+          cz: cz + (p - 1.5) * 9,
+          ox: (p - (puffs - 1) * 0.5) * 14,
+          sx: 18 + ((i + p * 7) % 10),
+          sy: 7 + ((i + p * 3) % 5),
+          sz: 12 + ((i + p * 5) % 8),
+          speed,
+        });
+      }
+    }
+
+    this._cloudGeo = new THREE.IcosahedronGeometry(1, 1);
+    this._cloudMat = new THREE.MeshLambertMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+      fog: true,
+    });
+    this._cloudMesh = new THREE.InstancedMesh(
+      this._cloudGeo,
+      this._cloudMat,
+      this._cloudPuffs.length
+    );
+    this._cloudMesh.frustumCulled = false;
+    this._cloudMesh.receiveShadow = false;
+    this._cloudMesh.castShadow = false;
+    this.group.add(this._cloudMesh);
+    this._updateCloudTransforms(0);
+  }
+
+  _updateCloudTransforms(dt) {
+    for (let i = 0; i < this._cloudPuffs.length; i++) {
+      const p = this._cloudPuffs[i];
+      p.cx += p.speed * dt;
+      if (p.cx > 410) p.cx = -410;
+      this._dummy.position.set(p.cx + p.ox, p.cy, p.cz);
+      this._dummy.scale.set(p.sx, p.sy, p.sz);
+      this._dummy.rotation.set(0, (i % 6) * 0.5, 0);
+      this._dummy.updateMatrix();
+      this._cloudMesh.setMatrixAt(i, this._dummy.matrix);
+    }
+    this._cloudMesh.instanceMatrix.needsUpdate = true;
   }
 
   setTimeOfDay(hour) {
@@ -185,8 +241,7 @@ export class AtmosphereController {
         break;
       }
     }
-    const span = Math.max(0.001, b.h - a.h);
-    const t = THREE.MathUtils.clamp((hour - a.h) / span, 0, 1);
+    const t = THREE.MathUtils.clamp((hour - a.h) / Math.max(0.001, b.h - a.h), 0, 1);
     return { a, b, t };
   }
 
@@ -204,45 +259,41 @@ export class AtmosphereController {
     this._lerpCol(this._sunCol, a.sun, b.sun, t);
     this._lerpCol(this._hemiSkyCol, a.hemiSky, b.hemiSky, t);
     this._lerpCol(this._hemiGndCol, a.hemiGnd, b.hemiGnd, t);
+    this._lerpCol(this._cloudCol, a.cloud, b.cloud, t);
 
-    // Stronger contrast slightly deepens background vs sunlit highlights
     this.scene.background = this._bgCol;
     this.fog.color.copy(this._fogCol);
-    const baseHaze = THREE.MathUtils.lerp(a.hazeBase, b.hazeBase, t);
-    this.fog.density = baseHaze * (0.25 + this.hazeAmount * 1.9);
+    this.fog.density = THREE.MathUtils.lerp(a.hazeBase, b.hazeBase, t) * (0.25 + this.hazeAmount * 1.85);
 
-    // Sun orbital arc (rises at 06:00, peaks at 12:00, sets at 18:00)
     const dayAngle = ((this.hour - 6) / 12) * Math.PI;
     const isDay = this.hour >= 5.2 && this.hour <= 19.3;
     const radius = 320;
     const elevation = isDay ? Math.max(0.11, Math.sin(dayAngle)) : 0.42;
     const azimuth = isDay ? Math.cos(dayAngle) : -0.65;
 
-    this._sunPos.set(
-      azimuth * radius,
-      elevation * radius,
-      -radius * 0.58
-    );
+    this._sunPos.set(azimuth * radius, elevation * radius, -radius * 0.58);
     this.dirLight.position.copy(this._sunPos);
     this.dirLight.color.copy(this._sunCol);
 
     const contrastBoost = 0.72 + (this.contrast - 0.8) * 0.9;
     this.dirLight.intensity = THREE.MathUtils.lerp(a.sunI, b.sunI, t) * contrastBoost;
 
-    // Lower ambient slightly as contrast rises so shadows stay punchy
     const ambientScale = Math.max(0.45, 1.15 - (this.contrast - 0.8) * 0.55);
     this.hemiLight.color.copy(this._hemiSkyCol);
     this.hemiLight.groundColor.copy(this._hemiGndCol);
     this.hemiLight.intensity = THREE.MathUtils.lerp(a.hemiI, b.hemiI, t) * ambientScale;
 
-    // Position sun halo + godray beams
+    // Tint clouds directly from live atmosphere keyframe + lights
+    this._cloudMat.color.copy(this._cloudCol);
+    this._cloudMat.opacity = isDay ? 0.88 : 0.55;
+
     this._sunHalo.position.copy(this._sunPos);
     this._haloMat.color.copy(this._sunCol);
 
     const rayFactor = THREE.MathUtils.lerp(a.ray, b.ray, t) * this.godrayAmount;
-    this._haloMat.opacity = Math.min(0.92, rayFactor * 0.85 + (isDay ? 0.12 : 0.05));
+    this._haloMat.opacity = Math.min(0.9, rayFactor * 0.82 + (isDay ? 0.12 : 0.04));
     this._rayMat.color.copy(this._sunCol);
-    this._rayMat.opacity = rayFactor * (0.14 + this.hazeAmount * 0.18);
+    this._rayMat.opacity = rayFactor * (0.12 + this.hazeAmount * 0.16);
 
     const showBeams = this._rayMat.opacity > 0.015;
     for (const mesh of this._beams) {
@@ -253,23 +304,16 @@ export class AtmosphereController {
       mesh.scale.set(o.s, 1.0, o.s);
       this._targetPos.set(o.x, 0, o.z);
       this._rayDir.subVectors(this._targetPos, this._sunPos).normalize();
-      // Cone opens along -Y, so align (0, -1, 0) to _rayDir
-      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), this._rayDir);
+      mesh.quaternion.setFromUnitVectors(this._negY, this._rayDir);
     }
   }
 
   update(dt) {
     this._timeAcc += dt;
+    this._updateCloudTransforms(dt);
     if (this.autoCycle) {
       this.hour = (this.hour + dt * this.cycleSpeed) % 24;
       this._applyLighting();
-    } else if (this._rayMat.opacity > 0.015) {
-      // Subtle shimmer on sunbeams
-      const pulse = 0.92 + Math.sin(this._timeAcc * 0.9) * 0.08;
-      this._haloMat.scale?.set?.(1, 1, 1);
-      const { a, b, t } = this._sampleKey(this.hour);
-      const rayFactor = THREE.MathUtils.lerp(a.ray, b.ray, t) * this.godrayAmount;
-      this._rayMat.opacity = rayFactor * (0.14 + this.hazeAmount * 0.18) * pulse;
     }
   }
 
@@ -280,5 +324,7 @@ export class AtmosphereController {
     this._rayTex.dispose();
     this._haloMat.dispose();
     this._haloTex.dispose();
+    this._cloudGeo.dispose();
+    this._cloudMat.dispose();
   }
 }
