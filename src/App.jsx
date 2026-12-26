@@ -19,7 +19,8 @@ import { AtmosphereController } from './engine/AtmosphereController.js';
 import { SoundSynth } from './engine/SoundSynth.js';
 
 const WEAPON_ICONS = {
-  laser: Crosshair, nuke: Bomb, quake: Activity, blackhole: Orbit,
+  laser: Crosshair, nuke: Bomb,
+  tsar: Bomb, quake: Activity, blackhole: Orbit,
   rod: ArrowDownToLine, napalm: Flame, tesla: Zap, tornado: Wind, meteor: Sparkles, freeze: Snowflake, railgun: MoveRight, tsunami: Waves,
 };
 
@@ -474,7 +475,7 @@ export default function App() {
 
       <nav className="weapon-dock" aria-label="Weapons">
         {WEAPONS.map((w) => {
-          const Icon = WEAPON_ICONS[w.id];
+          const Icon = WEAPON_ICONS[w.id] || WEAPON_ICONS.nuke;
           const cd = cooldowns[w.id] || 0;
           const dashOffset = 113 * (1 - cd);
           return (
