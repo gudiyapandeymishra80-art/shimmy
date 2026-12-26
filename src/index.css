@@ -354,3 +354,85 @@ html, body, #root, .game-root, .game-canvas {
     padding: 4px 8px !important;
   }
 }
+
+/* CLEAN FULLSCREEN LANDSCAPE v3 */
+html, body, #root, .game-root, .game-canvas {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  background: #050a18 !important;
+}
+
+.game-canvas canvas {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .hud-top {
+    top: max(8px, env(safe-area-inset-top)) !important;
+    left: max(12px, env(safe-area-inset-left)) !important;
+    right: max(12px, env(safe-area-inset-right)) !important;
+  }
+  .stats-pill {
+    padding: 4px 10px !important;
+    gap: 8px !important;
+    border-radius: 11px !important;
+  }
+  .stat-label { font-size: 8px !important; }
+  .stat-value { font-size: 12.5px !important; }
+  .hud-actions { gap: 5px !important; }
+  .glass-btn {
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 10px !important;
+  }
+  .weapon-dock {
+    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+    padding: 4px 6px !important;
+    gap: 5px !important;
+    border-radius: 14px !important;
+    max-width: calc(100% - 220px) !important;
+  }
+  .weapon-btn {
+    flex-direction: row !important;
+    height: 34px !important;
+    min-width: auto !important;
+    padding: 0 9px !important;
+    gap: 5px !important;
+    border-radius: 10px !important;
+    font-size: 10px !important;
+  }
+  .fps-joy {
+    left: max(14px, env(safe-area-inset-left)) !important;
+    bottom: max(14px, env(safe-area-inset-bottom)) !important;
+    width: 86px !important;
+    height: 86px !important;
+  }
+  .fps-joy-knob {
+    width: 34px !important;
+    height: 34px !important;
+  }
+  .fps-actions {
+    right: max(14px, env(safe-area-inset-right)) !important;
+    bottom: max(14px, env(safe-area-inset-bottom)) !important;
+    gap: 5px !important;
+  }
+  .fps-mini-btn {
+    height: 30px !important;
+    padding: 0 9px !important;
+    font-size: 10px !important;
+  }
+  .fps-fire-btn {
+    width: 66px !important;
+    height: 66px !important;
+    font-size: 11px !important;
+  }
+}

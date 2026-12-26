@@ -71,8 +71,8 @@ export default function App() {
     if (!container) return;
 
     const getSize = () => ({
-      w: Math.max(1, window.innerWidth),
-      h: Math.max(1, window.innerHeight),
+      w: Math.max(1, container.clientWidth || document.documentElement.clientWidth || window.innerWidth),
+      h: Math.max(1, container.clientHeight || document.documentElement.clientHeight || window.innerHeight),
     });
     const initial = getSize();
 
@@ -215,6 +215,8 @@ export default function App() {
     };
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onOrientation);
+    const resizeObs = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+    if (resizeObs) resizeObs.observe(container);
 
     engineRef.current = { mapManager, physicsWorld, npcSystem, weaponSystem, cameraCtrl, fpsCtrl, atmosphere, soundSynth, applyLighting };
 
@@ -290,6 +292,7 @@ export default function App() {
       if (comboTimerRef.current) clearTimeout(comboTimerRef.current);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onOrientation);
+      if (resizeObs) resizeObs.disconnect();
       renderer.domElement.removeEventListener('pointerup', handleTap);
       fpsCtrl.dispose();
       atmosphere.dispose();
