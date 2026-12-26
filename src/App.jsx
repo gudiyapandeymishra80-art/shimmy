@@ -164,7 +164,7 @@ export default function App() {
     npcSystem.populateForMap(mapManager.getMinimapBlueprint(), mapManager);
     setStats(physicsWorld.getDestructionStats());
 
-    const weaponSystem = new WeaponSystem(scene, physicsWorld, mapManager, soundSynth, {
+    const weaponSystem = new WeaponSystem(scene, physicsWorld, mapManager, npcSystem, soundSynth, {
       onFlash: () => { setFlashActive(true); setTimeout(() => setFlashActive(false), 180); },
       onShake: (a) => cameraCtrl.addTrauma(a),
       onVehicleDestroyed: handleVehicleBoom,
@@ -250,7 +250,7 @@ export default function App() {
       const scaledDt = rawDt * timeScale;
       atmosphere.update(rawDt);
       weaponSystem.update(scaledDt);
-      npcSystem.update(dt, mapManager.vehicles);
+      npcSystem.update(scaledDt, mapManager.vehicles);
       mapManager.update(scaledDt, handleVehicleBoom);
       physicsWorld.step(scaledDt);
       renderer.render(scene, camera);
@@ -306,6 +306,7 @@ export default function App() {
     if (!e) return;
     e.weaponSystem.clearEffects();
     const preset = e.mapManager.loadMap(id);
+    e.npcSystem?.populateForMap(e.mapManager.getMinimapBlueprint(), e.mapManager);
     e.applyLighting(preset);
     e.cameraCtrl.resetView();
     setActiveMap(preset.id);
