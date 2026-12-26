@@ -166,7 +166,7 @@ export class MapManager {
     group.position.set(cfg.x, cfg.y, cfg.z); this.mapGroup.add(group);
     const id = this._nextId(cfg.prefix || 'blk');
     this.physicsWorld.registerStructure({ id, mesh: mainMesh, type: cfg.type || 'building', size: { x: cfg.w, y: cfg.h, z: cfg.d }, position: { x: cfg.x, y: cfg.y, z: cfg.z }, hp: cfg.hp ?? 80, impulseThreshold: cfg.impulseThreshold ?? 42, debrisColors: cfg.debrisColors || [0x64748b, 0x94a3b8], debrisCount: cfg.debrisCount ?? 10, supportedBy: cfg.supportedBy || null, points: cfg.points ?? 150, explosive: Boolean(cfg.explosive), explosionRadius: cfg.explosionRadius ?? 26, explosionDamage: cfg.explosionDamage ?? 160 });
-    const reg = this.physicsWorld.structures.get(id); if (reg) reg.mesh = group; if (cfg.type !== "bridge") { this.solidColliders.push({ id, minX: cfg.x - cfg.w * 0.5, maxX: cfg.x + cfg.w * 0.5, minZ: cfg.z - cfg.d * 0.5, maxZ: cfg.z + cfg.d * 0.5 }); }
+    const reg = this.physicsWorld.structures.get(id); if (reg) reg.mesh = group; if (cfg.type !== "bridge") { this.solidColliders.push({ id, minX: cfg.x - cfg.w * 0.5, maxX: cfg.x + cfg.w * 0.5, minY: cfg.y - cfg.h * 0.5, maxY: cfg.y + cfg.h * 0.5, minZ: cfg.z - cfg.d * 0.5, maxZ: cfg.z + cfg.d * 0.5 }); }
     return id;
   }
 
@@ -177,7 +177,7 @@ export class MapManager {
     mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); group.position.set(cfg.x, cfg.y, cfg.z); this.mapGroup.add(group);
     const id = this._nextId(cfg.prefix || 'cyl');
     this.physicsWorld.registerStructure({ id, mesh, type: cfg.type || 'tank', size: { x: rBot * 2, y: cfg.h, z: rBot * 2 }, position: { x: cfg.x, y: cfg.y, z: cfg.z }, hp: cfg.hp ?? 55, impulseThreshold: 36, debrisColors: cfg.debrisColors || [0xe2e8f0, 0xf59e0b, 0xdc2626], debrisCount: 10, supportedBy: cfg.supportedBy || null, points: cfg.points ?? 160, explosive: Boolean(cfg.explosive), explosionRadius: 28, explosionDamage: 180 });
-    const reg = this.physicsWorld.structures.get(id); if (reg) reg.mesh = group; this.solidColliders.push({ id, minX: cfg.x - rBot, maxX: cfg.x + rBot, minZ: cfg.z - rBot, maxZ: cfg.z + rBot });
+    const reg = this.physicsWorld.structures.get(id); if (reg) reg.mesh = group; this.solidColliders.push({ id, minX: cfg.x - rBot, maxX: cfg.x + rBot, minY: cfg.y - cfg.h * 0.5, maxY: cfg.y + cfg.h * 0.5, minZ: cfg.z - rBot, maxZ: cfg.z + rBot });
     return id;
   }
 
@@ -187,6 +187,39 @@ export class MapManager {
     const id = this._nextId(cfg.prefix || 'dome');
     this.physicsWorld.registerStructure({ id, mesh, type: 'building', size: { x: cfg.r * 2, y: cfg.r, z: cfg.r * 2 }, position: { x: cfg.x, y: cfg.y + cfg.r * 0.4, z: cfg.z }, hp: cfg.hp ?? 75, debrisColors: [0x94a3b8, 0x334155], debrisCount: 8, supportedBy: cfg.supportedBy || null, points: 180 });
     const reg = this.physicsWorld.structures.get(id); if (reg) reg.mesh = group; return id;
+  }
+
+  
+  _addSlicedStack(cfg, slices = 3) {
+    const n = Math.max(1, Math.min(5, slices));
+    const sliceH = cfg.h / n;
+    const baseBottom = cfg.y - cfg.h * 0.5;
+    let prevId = cfg.supportedBy || null;
+    for (let i = 0; i < n; i++) {
+      const sy = baseBottom + sliceH * (i + 0.5);
+      const isTop = i === n - 1;
+      prevId = this._addBox({
+        prefix: cfg.prefix || 'bld',
+        x: cfg.x,
+        y: sy,
+        z: cfg.z,
+        w: cfg.w,
+        h: sliceH,
+        d: cfg.d,
+        material: cfg.material,
+        cornice: isTop && cfg.cornice,
+        corniceMat: cfg.corniceMat,
+        rooftop: isTop && cfg.rooftop,
+        helipad: isTop && cfg.helipad,
+        spire: isTop && cfg.spire,
+        hp: Math.max(24, Math.round((cfg.hp ?? 80) / Math.max(1.6, n * 0.65))),
+        points: Math.max(30, Math.round((cfg.points ?? 150) / n)),
+        debrisColors: cfg.debrisColors,
+        debrisCount: Math.max(6, Math.round((cfg.debrisCount ?? 10) * 0.8)),
+        supportedBy: prevId,
+      });
+    }
+    return prevId;
   }
 
   _buildModularBuilding(b, palette, isNight) {
@@ -199,8 +232,8 @@ export class MapManager {
     }
     if (b.shape === 'stepped') {
       const h1 = b.h * 0.58, h2 = b.h * 0.42;
-      const base = this._addBox({ prefix: 'bld', x: b.x, y: baseY + h1 * 0.5, z: b.z, w: b.w, h: h1, d: b.d, material: mat, cornice: true, corniceMat: trim, hp: b.hp, points: Math.round(b.points * 0.55), debrisColors: debris });
-      this._addBox({ prefix: 'bld', x: b.x, y: baseY + h1 + h2 * 0.5, z: b.z, w: b.w * 0.66, h: h2, d: b.d * 0.66, material: mat, cornice: true, corniceMat: trim, rooftop: b.rooftop, helipad: b.helipad, spire: b.spire, supportedBy: base, hp: Math.round(b.hp * 0.7), points: Math.round(b.points * 0.45), debrisColors: debris }); return;
+      const base = this._addSlicedStack({ prefix: 'bld', x: b.x, y: baseY + h1 * 0.5, z: b.z, w: b.w, h: h1, d: b.d, material: mat, cornice: true, corniceMat: trim, hp: b.hp, points: Math.round(b.points * 0.55), debrisColors: debris }, h1 >= 28 ? 3 : 2);
+      this._addSlicedStack({ prefix: 'bld', x: b.x, y: baseY + h1 + h2 * 0.5, z: b.z, w: b.w * 0.66, h: h2, d: b.d * 0.66, material: mat, cornice: true, corniceMat: trim, rooftop: b.rooftop, helipad: b.helipad, spire: b.spire, supportedBy: base, hp: Math.round(b.hp * 0.7), points: Math.round(b.points * 0.45), debrisColors: debris }, h2 >= 22 ? 2 : 1); return;
     }
     if (b.shape === 'lshape') {
       const base = this._addBox({ prefix: 'bld', x: b.x - b.w * 0.14, y: baseY + b.h * 0.5, z: b.z, w: b.w * 0.68, h: b.h, d: b.d, material: mat, cornice: true, corniceMat: trim, rooftop: b.rooftop, hp: b.hp, points: b.points, debrisColors: debris });
@@ -216,7 +249,8 @@ export class MapManager {
       const base = this._addBox({ prefix: 'bld', x: b.x, y: baseY + b.h * 0.38, z: b.z, w: b.w, h: b.h * 0.76, d: b.d * 0.85, material: mat, cornice: true, corniceMat: trim, hp: b.hp, points: b.points, debrisColors: debris });
       this._addBox({ prefix: 'bld', x: b.x + 3.5, y: baseY + b.h * 0.86, z: b.z - 2.5, w: b.w * 0.58, h: b.h * 0.28, d: b.d * 0.58, material: mat, cornice: true, corniceMat: trim, spire: b.spire, supportedBy: base, hp: Math.round(b.hp * 0.45), points: 80, debrisColors: debris }); return;
     }
-    const id = this._addBox({ prefix: 'bld', x: b.x, y: baseY + b.h * 0.5, z: b.z, w: b.w, h: b.h, d: b.d, material: mat, cornice: true, corniceMat: trim, rooftop: b.rooftop, helipad: b.helipad, spire: b.spire, hp: b.hp, points: b.points, debrisColors: debris });
+    const slices = b.h >= 65 ? 5 : b.h >= 44 ? 4 : b.h >= 26 ? 3 : 2;
+    const id = this._addSlicedStack({ prefix: 'bld', x: b.x, y: baseY + b.h * 0.5, z: b.z, w: b.w, h: b.h, d: b.d, material: mat, cornice: true, corniceMat: trim, rooftop: b.rooftop, helipad: b.helipad, spire: b.spire, hp: b.hp, points: b.points, debrisColors: debris }, slices);
     if (b.dome) this._addDome({ prefix: 'bdome', x: b.x, y: baseY + b.h, z: b.z, r: Math.min(b.w, b.d) * 0.36, material: trim, supportedBy: id });
   }
 
@@ -483,6 +517,7 @@ export class MapManager {
     bp.buildings.forEach((b) => this._buildModularBuilding(b, bp.palette, bp.isNight));
     this._buildBoundaries(bp.boundaries);
     this._buildInstancedProps(bp);
+    this._buildDenseSkyline(preset.id);
     bp.traffic.forEach((tr) => { for (let i = 0; i < tr.count; i++) this._spawnVehicle(tr.kind, { x: tr.x1, y: tr.y, z: tr.z1 }, { x: tr.x2, y: tr.y, z: tr.z2 }, tr.speed, (i + 0.25) / tr.count); });
     return preset;
   }
@@ -505,8 +540,8 @@ export class MapManager {
     if (Math.abs(throttle) > 0.05) { const target = throttle > 0 ? throttle * maxSpeed : throttle * maxSpeed * 0.5, rate = Math.sign(target) !== Math.sign(speed) && Math.abs(speed) > 1 ? accel * 1.9 : accel; speed = speed < target ? Math.min(target, speed + rate * cDt) : Math.max(target, speed - rate * cDt); }
     else { const drag = 26 * cDt; speed = Math.abs(speed) <= drag ? 0 : speed - Math.sign(speed) * drag; }
     if (Math.abs(steer) > 0.04 && Math.abs(speed) > 0.6) v.driveHeading = (v.driveHeading || 0) - steer * (v.kind === 'truck' ? 1.55 : 2.25) * Math.min(1, Math.abs(speed) / 14) * (speed >= 0 ? 1 : -1) * cDt;
-    v.group.position.x = THREE.MathUtils.clamp(v.group.position.x + Math.sin(v.driveHeading) * speed * cDt, -260, 260);
-    v.group.position.z = THREE.MathUtils.clamp(v.group.position.z + Math.cos(v.driveHeading) * speed * cDt, -260, 260);
+    v.group.position.x = THREE.MathUtils.clamp(v.group.position.x + Math.sin(v.driveHeading) * speed * cDt, -370, 370);
+    v.group.position.z = THREE.MathUtils.clamp(v.group.position.z + Math.cos(v.driveHeading) * speed * cDt, -370, 370);
     v.driveSpeed = speed; this._resolveVehicleBuildingCollision(v); v.group.position.y = this._getSurfaceElevation(v.group.position.x, v.group.position.z, 0.22); v.group.rotation.set(0, v.driveHeading, 0);
     if (Math.abs(speed) > 14) for (let i = 0; i < this.vehicles.length; i++) { const o = this.vehicles[i]; if (o === v || o.destroyed || o.detached || o.kind === 'heli') continue; if (Math.hypot(o.group.position.x - v.group.position.x, o.group.position.z - v.group.position.z) < 7.2) this._detachVehicle(o, v.group.position, 18, Math.abs(speed) * 0.95); }
     return speed;
@@ -566,4 +601,41 @@ export class MapManager {
     this.physicsWorld.clearStructures();
   }
   dispose() { this.clearMap(); this.scene.remove(this.mapGroup); this.scene.remove(this.vehicleGroup); }
+
+  _buildDenseSkyline(mapId) {
+    const palette = {
+      downtown:  [0x1e293b, 0x334155, 0x0f172a],
+      harbor:    [0x27303f, 0x3b4252, 0x1e2430],
+      coastal:   [0xcbd5e1, 0x94a3b8, 0xe2e8f0],
+      cyberpunk: [0x1a1033, 0x2e1065, 0x0f172a],
+      desert:    [0xb08968, 0x9c6644, 0x7f5539],
+      alpine:    [0x334155, 0x475569, 0x1e293b],
+    };
+    const cols = palette[mapId] || palette.downtown;
+    const count = 112;
+    const geo = this._trackGeo(new THREE.BoxGeometry(1, 1, 1));
+    const mat = this._trackMat(new THREE.MeshLambertMaterial({ color: 0xffffff }));
+    const inst = new THREE.InstancedMesh(geo, mat, count);
+    inst.receiveShadow = false; inst.castShadow = false;
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    for (let i = 0; i < count; i++) {
+      const ring = i < 56 ? 335 : 420;
+      const angle = ((i % 56) / 56) * Math.PI * 2 + (i >= 56 ? 0.055 : 0);
+      const r = ring + ((i * 37) % 34) - 17;
+      const w = 18 + ((i * 19) % 20);
+      const d = 18 + ((i * 23) % 20);
+      const h = (i >= 56 ? 48 : 28) + ((i * 41) % 82);
+      dummy.position.set(Math.cos(angle) * r, h * 0.5, Math.sin(angle) * r);
+      dummy.scale.set(w, h, d);
+      dummy.rotation.set(0, (i % 4) * 0.12, 0);
+      dummy.updateMatrix();
+      inst.setMatrixAt(i, dummy.matrix);
+      color.setHex(cols[i % cols.length]);
+      inst.setColorAt(i, color);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    this.mapGroup.add(inst);
+  }
 }

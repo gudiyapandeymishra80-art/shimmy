@@ -260,13 +260,13 @@ export class PhysicsWorld {
       this.spawnDebris(px, py, pz, cX, cY, cZ, (dx / len) * speed, (dy / len) * speed + 4, (dz / len) * speed, colorHex);
     }
 
+    // Strictly localized destruction: only propagate light shock damage to directly resting upper chunk, never wipe whole tower
     const children = this.childrenBySupport.get(structure.id);
     if (children) {
       for (let i = 0; i < children.length; i++) {
         const child = this.structures.get(children[i]);
-        if (child && !child.destroyed && !child.collapseQueued) {
-          child.collapseQueued = true;
-          this.pendingCollapses.push({ structure: child, origin: { x, y, z }, force: Math.max(18, blastForce * 0.6), delay: 0.08 + Math.random() * 0.14 });
+        if (child && !child.destroyed) {
+          this.damageStructure(child, Math.round(child.maxHp * 0.28), { x, y, z }, Math.max(14, blastForce * 0.35));
         }
       }
     }

@@ -9,12 +9,12 @@ export class CameraController {
     this.desiredTarget = new THREE.Vector3(0, 6, 0);
     this.radius = 105;
     this.minRadius = 26;
-    this.maxRadius = 280;
+    this.maxRadius = 380;
     this.theta = Math.PI * 0.25;
     this.phi = 0.88;
     this.minPhi = 0.26;
     this.maxPhi = 1.4;
-    this.panLimit = 240;
+    this.panLimit = 360;
     this.panMode = false;
 
     this.trauma = 0;

@@ -87,7 +87,7 @@ export default function App() {
 
     const hemiLight = new THREE.HemisphereLight(0x3b82f6, 0x1e293b, 0.65);
     scene.add(hemiLight);
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.16);
     scene.add(ambientLight);
     const sunLight = new THREE.DirectionalLight(0xbfd9ff, 1.05);
     sunLight.position.set(65, 110, 55);
@@ -154,12 +154,10 @@ export default function App() {
     if (fpsCtrl.setMapManager) fpsCtrl.setMapManager(mapManager);
     const npcSystem = new NpcSystem(scene);
     const applyLighting = (preset) => {
-      ambientLight.intensity = preset.ambientIntensity;
-      hemiLight.color.setHex(preset.hemiSky);
-      hemiLight.groundColor.setHex(preset.hemiGround);
-      hemiLight.intensity = preset.hemiIntensity;
-      sunLight.color.setHex(preset.sunColor);
-      sunLight.intensity = preset.sunIntensity;
+      const targetHour = preset.isNight ? 22.5 : preset.id === 'desert' ? 16.5 : preset.id === 'harbor' ? 17.8 : preset.id === 'alpine' ? 10.5 : 13.5;
+      ambientLight.intensity = preset.isNight ? 0.14 : 0.18;
+      atmosphere.setTimeOfDay(targetHour);
+      setTimeOfDay(targetHour);
     };
     applyLighting(mapManager.loadMap('downtown'));
     const initBp = mapManager.getMinimapBlueprint();
@@ -510,7 +508,7 @@ export default function App() {
         </div>
       )}
 
-      <Minimap blueprint={minimapBp} />
+      <Minimap blueprint={minimapBp} engineRef={engineRef} />
       {fpsMode && (
         <>
           <div

@@ -294,7 +294,7 @@ export class AtmosphereController {
     this._lerpCol(this._cloudCol, a.cloud, b.cloud, t);
     this._lerpCol(this._cloudEmCol, a.cloudEm, b.cloudEm, t);
 
-    this.scene.background = this._bgCol.clone();
+    if (this.scene.background && this.scene.background.isColor) this.scene.background.copy(this._bgCol); else this.scene.background = this._bgCol;
     this.fog.color.copy(this._fogCol);
     this.fog.density = THREE.MathUtils.lerp(a.hazeBase, b.hazeBase, t) * (0.28 + this.hazeAmount * 1.45);
 

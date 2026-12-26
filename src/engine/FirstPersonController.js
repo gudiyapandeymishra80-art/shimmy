@@ -12,7 +12,7 @@ export class FirstPersonController {
     this.jetVelocity = options.jetVelocity ?? 22;
     this.gravity = options.gravity ?? 28;
     this.lookSensitivity = options.lookSensitivity ?? 0.0045;
-    this.bounds = options.bounds ?? 270;
+    this.bounds = options.bounds ?? 370;
     this.fpsFov = options.fpsFov ?? 68;
     this.savedFov = camera.fov;
 
@@ -28,7 +28,7 @@ export class FirstPersonController {
     this.maxJetFuel = 100;
     this.isJetting = false;
     this.crouching = false;
-    this.playerRadius = 1.25;
+    this.playerRadius = 1.35;
     this.moveInput = { x: 0, y: 0 };
     this.sprint = false;
     this.bobPhase = 0;
@@ -62,6 +62,7 @@ export class FirstPersonController {
     else this.position.set(0, this.eyeHeight, 44);
     this.groundY = this._sampleGround(this.position.x, this.position.z);
     this.position.y = Math.max(this.position.y, this.groundY + this.eyeHeight);
+    this._resolveBuildingCollision();
     this.velocityY = 0;
     this.isGrounded = true;
     this.jetFuel = this.maxJetFuel;
@@ -176,31 +177,51 @@ export class FirstPersonController {
     return 0;
   }
 
+  // Multi-pass AABB solver with minY/maxY so players never phase through walls or corners
   _resolveBuildingCollision() {
     const mm = this.mapManager;
     if (!mm || !mm.solidColliders || !mm.solidColliders.length) return;
     const r = this.playerRadius;
-    const footY = this.position.y - this.eyeHeight;
+    const curEye = this.crouching ? this.eyeHeight * 0.62 : this.eyeHeight;
+    const footY = this.position.y - curEye;
+    const headY = this.position.y + 0.35;
     let px = this.position.x, pz = this.position.z;
-    for (let i = 0; i < mm.solidColliders.length; i++) {
-      const c = mm.solidColliders[i];
-      const st = mm.physicsWorld?.structures?.get(c.id);
-      if (st && st.destroyed) continue;
-      const topY = c.maxY ?? 999;
-      if (footY >= topY - 1.4) {
-        if (px > c.minX && px < c.maxX && pz > c.minZ && pz < c.maxZ && topY > this.groundY) {
-          this.groundY = topY;
+
+    for (let pass = 0; pass < 3; pass++) {
+      let moved = false;
+      for (let i = 0; i < mm.solidColliders.length; i++) {
+        const c = mm.solidColliders[i];
+        const st = mm.physicsWorld?.structures?.get(c.id);
+        if (st && st.destroyed) continue;
+        const minY = c.minY ?? 0;
+        const maxY = c.maxY ?? 999;
+
+        // Completely above or below this floor chunk
+        if (footY >= maxY - 1.15) {
+          if (px > c.minX - r * 0.5 && px < c.maxX + r * 0.5 && pz > c.minZ - r * 0.5 && pz < c.maxZ + r * 0.5 && maxY > this.groundY) {
+            this.groundY = maxY;
+          }
+          continue;
         }
-        continue;
+        if (headY <= minY + 0.2) continue;
+
+        const minX = c.minX - r, maxX = c.maxX + r;
+        const minZ = c.minZ - r, maxZ = c.maxZ + r;
+        if (px > minX && px < maxX && pz > minZ && pz < maxZ) {
+          const penL = px - minX, penR = maxX - px, penT = pz - minZ, penB = maxZ - pz;
+          const m = Math.min(penL, penR, penT, penB);
+          if (m === penL) px = minX;
+          else if (m === penR) px = maxX;
+          else if (m === penT) pz = minZ;
+          else pz = maxZ;
+          moved = true;
+        }
       }
-      const minX = c.minX - r, maxX = c.maxX + r, minZ = c.minZ - r, maxZ = c.maxZ + r;
-      if (px > minX && px < maxX && pz > minZ && pz < maxZ) {
-        const penL = px - minX, penR = maxX - px, penT = pz - minZ, penB = maxZ - pz;
-        const m = Math.min(penL, penR, penT, penB);
-        if (m === penL) px = minX; else if (m === penR) px = maxX; else if (m === penT) pz = minZ; else pz = maxZ;
-      }
+      if (!moved) break;
     }
-    this.position.x = px; this.position.z = pz;
+
+    this.position.x = THREE.MathUtils.clamp(px, -this.bounds, this.bounds);
+    this.position.z = THREE.MathUtils.clamp(pz, -this.bounds, this.bounds);
   }
 
   updateChaseCamera(vehicle, speed, dt) {
@@ -249,14 +270,24 @@ export class FirstPersonController {
     this._right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const speed = this.moveSpeed * (this.crouching ? 0.55 : (isSprinting ? this.sprintMultiplier : 1));
 
-    if (inputLen > 0.01) {
-      this.position.x = THREE.MathUtils.clamp(this.position.x + (this._forward.x * inputY + this._right.x * inputX) * speed * cDt, -this.bounds, this.bounds);
-      this.position.z = THREE.MathUtils.clamp(this.position.z + (this._forward.z * inputY + this._right.z * inputX) * speed * cDt, -this.bounds, this.bounds);
-      if (this.isGrounded) this.bobPhase += cDt * (isSprinting ? 14.5 : 9.5) * inputLen;
-    }
-
     this.groundY = this._sampleGround(this.position.x, this.position.z);
-    this._resolveBuildingCollision();
+
+    if (inputLen > 0.01) {
+      const totalDx = (this._forward.x * inputY + this._right.x * inputX) * speed * cDt;
+      const totalDz = (this._forward.z * inputY + this._right.z * inputX) * speed * cDt;
+      // Sub-step movement so sprinting can never tunnel through a wall
+      const stepDist = Math.hypot(totalDx, totalDz);
+      const subSteps = Math.max(1, Math.ceil(stepDist / 0.9));
+      for (let s = 0; s < subSteps; s++) {
+        this.position.x = THREE.MathUtils.clamp(this.position.x + totalDx / subSteps, -this.bounds, this.bounds);
+        this.position.z = THREE.MathUtils.clamp(this.position.z + totalDz / subSteps, -this.bounds, this.bounds);
+        this.groundY = this._sampleGround(this.position.x, this.position.z);
+        this._resolveBuildingCollision();
+      }
+      if (this.isGrounded) this.bobPhase += cDt * (isSprinting ? 14.5 : 9.5) * inputLen;
+    } else {
+      this._resolveBuildingCollision();
+    }
 
     const wantJet = this.isJetting || (this._keys.has('Space') && !this.isGrounded && this.velocityY < 8);
     if (wantJet && this.jetFuel > 1) {
