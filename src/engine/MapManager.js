@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 
 export const MAP_PRESETS = [
-  { id: 'downtown', name: 'Downtown Metropolis', badge: 'METRO', accent: '#38bdf8', skyColor: 0x0f172a, fogColor: 0x1e293b, fogDensity: 0.0052, ambientIntensity: 0.65, sunColor: 0xfff3d6, sunIntensity: 1.5 },
-  { id: 'harbor', name: 'Industrial Harbor', badge: 'EXPLOSIVE', accent: '#ef4444', skyColor: 0x1c2530, fogColor: 0x2d3748, fogDensity: 0.0058, ambientIntensity: 0.6, sunColor: 0xffd8a8, sunIntensity: 1.4 },
-  { id: 'coastal', name: 'Coastal Resort', badge: 'TROPICAL', accent: '#06b6d4', skyColor: 0x38bdf8, fogColor: 0xbae6fd, fogDensity: 0.004, ambientIntensity: 0.85, sunColor: 0xffffff, sunIntensity: 1.65 },
-  { id: 'cyberpunk', name: 'Cyberpunk Neon District', badge: 'NEON', accent: '#e879f9', skyColor: 0x0a041a, fogColor: 0x1e1038, fogDensity: 0.0062, ambientIntensity: 0.55, sunColor: 0xf0abfc, sunIntensity: 1.2 },
-  { id: 'desert', name: 'Desert Military Base', badge: 'SILOS', accent: '#f59e0b', skyColor: 0xd99b52, fogColor: 0xe6be8a, fogDensity: 0.0048, ambientIntensity: 0.78, sunColor: 0xfff7ed, sunIntensity: 1.6 },
-  { id: 'alpine', name: 'Alpine Dam & Power Plant', badge: 'HYDRO', accent: '#60a5fa', skyColor: 0x475569, fogColor: 0x94a3b8, fogDensity: 0.005, ambientIntensity: 0.72, sunColor: 0xe0f2fe, sunIntensity: 1.45 },
+  { id: 'downtown', name: 'Downtown Metropolis', badge: 'NIGHT', accent: '#38bdf8', skyColor: 0x091326, fogColor: 0x0f1c33, fogDensity: 0.0028, ambientIntensity: 0.55, hemiSky: 0x3b82f6, hemiGround: 0x1e293b, hemiIntensity: 0.65, sunColor: 0xbfd9ff, sunIntensity: 1.05, isNight: true },
+  { id: 'harbor', name: 'Industrial Harbor', badge: 'DUSK', accent: '#ef4444', skyColor: 0x1e293b, fogColor: 0x2c3e55, fogDensity: 0.003, ambientIntensity: 0.6, hemiSky: 0xf97316, hemiGround: 0x1f2937, hemiIntensity: 0.6, sunColor: 0xffd199, sunIntensity: 1.25, isNight: true },
+  { id: 'coastal', name: 'Coastal Resort', badge: 'DAY', accent: '#06b6d4', skyColor: 0x38bdf8, fogColor: 0xbae6fd, fogDensity: 0.0022, ambientIntensity: 0.85, hemiSky: 0xe0f2fe, hemiGround: 0xfde68a, hemiIntensity: 0.75, sunColor: 0xffffff, sunIntensity: 1.6, isNight: false },
+  { id: 'cyberpunk', name: 'Cyberpunk Neon', badge: 'NEON', accent: '#e879f9', skyColor: 0x0a0418, fogColor: 0x190b33, fogDensity: 0.0032, ambientIntensity: 0.5, hemiSky: 0xc026d3, hemiGround: 0x0f172a, hemiIntensity: 0.7, sunColor: 0xe879f9, sunIntensity: 0.95, isNight: true },
+  { id: 'desert', name: 'Desert Military Base', badge: 'GOLDEN', accent: '#f59e0b', skyColor: 0xd99b52, fogColor: 0xe6be8a, fogDensity: 0.0024, ambientIntensity: 0.8, hemiSky: 0xffedd5, hemiGround: 0xb45309, hemiIntensity: 0.65, sunColor: 0xfff7ed, sunIntensity: 1.55, isNight: false },
+  { id: 'alpine', name: 'Alpine Dam & Plant', badge: 'TWILIGHT', accent: '#60a5fa', skyColor: 0x334155, fogColor: 0x64748b, fogDensity: 0.0026, ambientIntensity: 0.68, hemiSky: 0x93c5fd, hemiGround: 0x334155, hemiIntensity: 0.65, sunColor: 0xe0f2fe, sunIntensity: 1.35, isNight: true },
 ];
 
 export class MapManager {
@@ -21,18 +21,78 @@ export class MapManager {
 
     this.disposableGeometries = [];
     this.disposableMaterials = [];
+    this.disposableTextures = [];
     this.vehicles = [];
+    this.policeBars = [];
     this.currentMapId = null;
     this._idCounter = 0;
+    this._blinkTime = 0;
   }
 
-  _nextId(prefix) {
-    this._idCounter += 1;
-    return `${prefix}_${this._idCounter}`;
-  }
-
+  _nextId(p) { this._idCounter += 1; return `${p}_${this._idCounter}`; }
   _trackGeo(g) { this.disposableGeometries.push(g); return g; }
   _trackMat(m) { this.disposableMaterials.push(m); return m; }
+  _trackTex(t) { this.disposableTextures.push(t); return t; }
+
+  /**
+   * Generates a crisp procedural building facade with emissive lit windows (zero external images).
+   */
+  _createFacadeMaterial(baseColor, winColors, isNight, cols = 4, rows = 4, accentStrip = null) {
+    const w = 128, h = 128;
+    const cBase = document.createElement('canvas');
+    cBase.width = w; cBase.height = h;
+    const bCtx = cBase.getContext('2d');
+    bCtx.fillStyle = baseColor;
+    bCtx.fillRect(0, 0, w, h);
+
+    const cEm = document.createElement('canvas');
+    cEm.width = w; cEm.height = h;
+    const eCtx = cEm.getContext('2d');
+    eCtx.fillStyle = '#000000';
+    eCtx.fillRect(0, 0, w, h);
+
+    // Subtle horizontal floor ledges
+    const cellW = w / cols, cellH = h / rows;
+    for (let r = 0; r < rows; r++) {
+      bCtx.fillStyle = 'rgba(0,0,0,0.22)';
+      bCtx.fillRect(0, r * cellH, w, 2);
+      for (let c = 0; c < cols; c++) {
+        const px = c * cellW + 5;
+        const py = r * cellH + 6;
+        const pw = cellW - 10;
+        const ph = cellH - 12;
+        const lit = isNight ? Math.random() > 0.34 : Math.random() > 0.72;
+        const wc = winColors[Math.floor(Math.random() * winColors.length)];
+        bCtx.fillStyle = lit ? wc : '#1e293b';
+        bCtx.fillRect(px, py, pw, ph);
+        if (lit) {
+          eCtx.fillStyle = wc;
+          eCtx.fillRect(px, py, pw, ph);
+        }
+      }
+    }
+
+    if (accentStrip) {
+      bCtx.fillStyle = accentStrip;
+      bCtx.fillRect(0, h - 6, w, 4);
+      eCtx.fillStyle = accentStrip;
+      eCtx.fillRect(0, h - 6, w, 4);
+    }
+
+    const map = this._trackTex(new THREE.CanvasTexture(cBase));
+    map.colorSpace = THREE.SRGBColorSpace;
+    const emissiveMap = this._trackTex(new THREE.CanvasTexture(cEm));
+    emissiveMap.colorSpace = THREE.SRGBColorSpace;
+
+    return this._trackMat(new THREE.MeshStandardMaterial({
+      map,
+      emissive: new THREE.Color(0xffffff),
+      emissiveMap,
+      emissiveIntensity: isNight ? 1.05 : 0.25,
+      roughness: 0.42,
+      metalness: 0.35,
+    }));
+  }
 
   _addStatic(geo, mat, x, y, z, rx = 0) {
     const m = new THREE.Mesh(geo, mat);
@@ -43,34 +103,125 @@ export class MapManager {
     return m;
   }
 
+  _addStreetLamps(coords, colorHex = 0xfde68a) {
+    const poleGeo = this._trackGeo(new THREE.CylinderGeometry(0.16, 0.2, 6.5, 6));
+    const poleMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.4 }));
+    const bulbGeo = this._trackGeo(new THREE.SphereGeometry(0.45, 8, 8));
+    const bulbMat = this._trackMat(new THREE.MeshBasicMaterial({ color: colorHex }));
+    const poolGeo = this._trackGeo(new THREE.CircleGeometry(6.8, 16));
+    poolGeo.rotateX(-Math.PI / 2);
+    const poolMat = this._trackMat(new THREE.MeshBasicMaterial({
+      color: colorHex, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+
+    for (let i = 0; i < coords.length; i++) {
+      const [x, z] = coords[i];
+      const pole = new THREE.Mesh(poleGeo, poleMat);
+      pole.position.set(x, 3.25, z);
+      const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+      bulb.position.set(x, 6.6, z);
+      const pool = new THREE.Mesh(poolGeo, poolMat);
+      pool.position.set(x, 0.14, z);
+      this.mapGroup.add(pole, bulb, pool);
+    }
+  }
+
+  _addRoadGrid(isNight, roadColor = 0x1f2937, stripeColor = 0xfacc15) {
+    const roadMat = this._trackMat(new THREE.MeshStandardMaterial({ color: roadColor, roughness: 0.85 }));
+    const sidewalkMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 }));
+    const stripeMat = this._trackMat(new THREE.MeshBasicMaterial({ color: stripeColor }));
+
+    const lines = [-58, 0, 58];
+    const rH = this._trackGeo(new THREE.BoxGeometry(280, 0.08, 12));
+    const rV = this._trackGeo(new THREE.BoxGeometry(12, 0.08, 280));
+    const swH = this._trackGeo(new THREE.BoxGeometry(280, 0.05, 16));
+    const swV = this._trackGeo(new THREE.BoxGeometry(16, 0.05, 280));
+    const dashH = this._trackGeo(new THREE.BoxGeometry(4.5, 0.1, 0.35));
+    const dashV = this._trackGeo(new THREE.BoxGeometry(0.35, 0.1, 4.5));
+
+    lines.forEach((p) => {
+      this._addStatic(swH, sidewalkMat, 0, 0.02, p);
+      this._addStatic(swV, sidewalkMat, p, 0.02, 0);
+      this._addStatic(rH, roadMat, 0, 0.05, p);
+      this._addStatic(rV, roadMat, p, 0.05, 0);
+      for (let i = -120; i <= 120; i += 14) {
+        if (Math.abs(i) < 9 || Math.abs(i - 58) < 9 || Math.abs(i + 58) < 9) continue;
+        this._addStatic(dashH, stripeMat, i, 0.06, p);
+        this._addStatic(dashV, stripeMat, p, 0.06, i);
+      }
+    });
+
+    if (isNight) {
+      const lamps = [];
+      for (let i = -96; i <= 96; i += 32) {
+        if (Math.abs(i) < 10) continue;
+        lamps.push([i, -8], [i, 8], [-8, i], [8, i]);
+      }
+      this._addStreetLamps(lamps, this.currentMapId === 'cyberpunk' ? 0xe879f9 : 0xfde68a);
+    }
+  }
+
   _addBox(cfg) {
-    const geo = this._trackGeo(new THREE.BoxGeometry(cfg.w, cfg.h, cfg.d));
-    const mesh = new THREE.Mesh(geo, cfg.material);
-    mesh.position.set(cfg.x, cfg.y, cfg.z);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    this.mapGroup.add(mesh);
+    const group = new THREE.Group();
+    const mainGeo = this._trackGeo(new THREE.BoxGeometry(cfg.w, cfg.h, cfg.d));
+    const mainMesh = new THREE.Mesh(mainGeo, cfg.material);
+    mainMesh.castShadow = true;
+    mainMesh.receiveShadow = true;
+    group.add(mainMesh);
+
+    // Optional architectural cornice ledge for richer silhouette
+    if (cfg.cornice) {
+      const cGeo = this._trackGeo(new THREE.BoxGeometry(cfg.w + 0.7, 0.45, cfg.d + 0.7));
+      const cMesh = new THREE.Mesh(cGeo, cfg.corniceMat || cfg.material);
+      cMesh.position.y = cfg.h * 0.5 - 0.15;
+      group.add(cMesh);
+    }
+
+    // Optional rooftop penthouse + glowing aviation beacon
+    if (cfg.rooftop) {
+      const phGeo = this._trackGeo(new THREE.BoxGeometry(cfg.w * 0.46, 2.2, cfg.d * 0.46));
+      const phMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 }));
+      const ph = new THREE.Mesh(phGeo, phMat);
+      ph.position.y = cfg.h * 0.5 + 1.1;
+      group.add(ph);
+
+      if (cfg.spire) {
+        const spGeo = this._trackGeo(new THREE.CylinderGeometry(0.14, 0.28, 7.5, 6));
+        const sp = new THREE.Mesh(spGeo, phMat);
+        sp.position.y = cfg.h * 0.5 + 5.6;
+        const bGeo = this._trackGeo(new THREE.SphereGeometry(0.42, 8, 8));
+        const bMat = this._trackMat(new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+        const beacon = new THREE.Mesh(bGeo, bMat);
+        beacon.position.y = cfg.h * 0.5 + 9.4;
+        group.add(sp, beacon);
+      }
+    }
+
+    group.position.set(cfg.x, cfg.y, cfg.z);
+    this.mapGroup.add(group);
     const id = this._nextId(cfg.prefix || 'blk');
     this.physicsWorld.registerStructure({
-      id, mesh, type: cfg.type || 'building',
+      id, mesh: mainMesh, type: cfg.type || 'building',
       size: { x: cfg.w, y: cfg.h, z: cfg.d },
       position: { x: cfg.x, y: cfg.y, z: cfg.z },
-      hp: cfg.hp ?? 75,
-      impulseThreshold: cfg.impulseThreshold ?? 40,
+      hp: cfg.hp ?? 80, impulseThreshold: cfg.impulseThreshold ?? 42,
       debrisColors: cfg.debrisColors || [0x64748b, 0x94a3b8],
       debrisCount: cfg.debrisCount ?? 10,
       supportedBy: cfg.supportedBy ?? null,
-      points: cfg.points ?? 120,
+      points: cfg.points ?? 140,
       explosive: Boolean(cfg.explosive),
-      explosionRadius: cfg.explosionRadius ?? 20,
-      explosionForce: cfg.explosionForce ?? 110,
-      explosionDamage: cfg.explosionDamage ?? 155,
+      explosionRadius: cfg.explosionRadius ?? 22,
+      explosionForce: cfg.explosionForce ?? 115,
+      explosionDamage: cfg.explosionDamage ?? 160,
     });
+    // Hide the whole architectural group when destroyed
+    const reg = this.physicsWorld.structures.get(id);
+    if (reg) reg.mesh = group;
     return id;
   }
 
   _addCyl(cfg) {
-    const geo = this._trackGeo(new THREE.CylinderGeometry(cfg.rTop ?? cfg.r, cfg.rBot ?? cfg.r, cfg.h, cfg.seg ?? 14));
+    const geo = this._trackGeo(new THREE.CylinderGeometry(cfg.rTop ?? cfg.r, cfg.rBot ?? cfg.r, cfg.h, cfg.seg ?? 16));
     const mesh = new THREE.Mesh(geo, cfg.material);
     mesh.position.set(cfg.x, cfg.y, cfg.z);
     mesh.castShadow = true;
@@ -82,66 +233,115 @@ export class MapManager {
       id, mesh, type: cfg.type || 'tower', shapeType: 'cylinder', radius: rMax,
       size: { x: rMax * 2, y: cfg.h, z: rMax * 2 },
       position: { x: cfg.x, y: cfg.y, z: cfg.z },
-      hp: cfg.hp ?? 65,
-      impulseThreshold: cfg.impulseThreshold ?? 35,
+      hp: cfg.hp ?? 65, impulseThreshold: cfg.impulseThreshold ?? 35,
       debrisColors: cfg.debrisColors || [0x94a3b8, 0x334155],
-      debrisCount: cfg.debrisCount ?? 12,
+      debrisCount: cfg.debrisCount ?? 11,
       supportedBy: cfg.supportedBy ?? null,
       points: cfg.points ?? 200,
       explosive: Boolean(cfg.explosive),
-      explosionRadius: cfg.explosionRadius ?? 22,
-      explosionForce: cfg.explosionForce ?? 125,
+      explosionRadius: cfg.explosionRadius ?? 24,
+      explosionForce: cfg.explosionForce ?? 130,
       explosionDamage: cfg.explosionDamage ?? 185,
     });
     return id;
   }
 
   _addDome(cfg) {
-    const geo = this._trackGeo(new THREE.SphereGeometry(cfg.r, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55));
+    const geo = this._trackGeo(new THREE.SphereGeometry(cfg.r, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5));
     const mesh = new THREE.Mesh(geo, cfg.material);
     mesh.position.set(cfg.x, cfg.y, cfg.z);
     mesh.castShadow = true;
-    mesh.receiveShadow = true;
     this.mapGroup.add(mesh);
     const id = this._nextId(cfg.prefix || 'dome');
     this.physicsWorld.registerStructure({
       id, mesh, type: cfg.type || 'dome', shapeType: 'cylinder', radius: cfg.r,
       size: { x: cfg.r * 2, y: cfg.r, z: cfg.r * 2 },
       position: { x: cfg.x, y: cfg.y, z: cfg.z },
-      hp: cfg.hp ?? 70, impulseThreshold: 36,
+      hp: cfg.hp ?? 65, impulseThreshold: 36,
       debrisColors: cfg.debrisColors || [0x38bdf8, 0xe2e8f0],
-      debrisCount: 11, supportedBy: cfg.supportedBy ?? null, points: cfg.points ?? 220,
-      explosive: Boolean(cfg.explosive),
+      debrisCount: 10, supportedBy: cfg.supportedBy ?? null, points: cfg.points ?? 220,
     });
     return id;
   }
 
+  /**
+   * Builds detailed multi-part vehicle models (chassis, cabin, windshield, wheels, lights, rotors).
+   */
   _spawnVehicle(kind, start, end, speed) {
     const group = new THREE.Group();
-    let w = 2.6, h = 1.6, d = 4.6, color = 0x38bdf8;
-    if (kind === 'truck') { w = 3.2; h = 3.0; d = 9.0; color = 0xe2e8f0; }
-    else if (kind === 'police') { w = 2.6; h = 1.7; d = 4.8; color = 0x1e293b; }
-    else if (kind === 'heli') { w = 3.2; h = 2.6; d = 7.2; color = 0x475569; }
+    const darkMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 }));
+    const glassMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.8, roughness: 0.15 }));
+    const headMat = this._trackMat(new THREE.MeshBasicMaterial({ color: 0xfef9c3 }));
+    const tailMat = this._trackMat(new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    const wheelGeo = this._trackGeo(new THREE.CylinderGeometry(0.45, 0.45, 0.4, 8));
+    wheelGeo.rotateZ(Math.PI / 2);
 
-    const bodyGeo = this._trackGeo(new THREE.BoxGeometry(w, h, d));
-    const bodyMat = this._trackMat(new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.35 }));
-    const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
-    bodyMesh.castShadow = true;
-    group.add(bodyMesh);
+    let w = 2.4, h = 1.6, d = 5.0;
+    let rotor = null, tailRotor = null;
 
-    let rotor = null;
-    if (kind === 'police') {
-      const barGeo = this._trackGeo(new THREE.BoxGeometry(1.8, 0.35, 0.6));
-      const barMat = this._trackMat(new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-      const bar = new THREE.Mesh(barGeo, barMat);
-      bar.position.set(0, h * 0.5 + 0.2, 0);
-      group.add(bar);
-    } else if (kind === 'heli') {
-      const rGeo = this._trackGeo(new THREE.BoxGeometry(10.5, 0.16, 0.55));
-      const rMat = this._trackMat(new THREE.MeshBasicMaterial({ color: 0x0f172a }));
-      rotor = new THREE.Mesh(rGeo, rMat);
-      rotor.position.set(0, h * 0.5 + 0.35, 0);
-      group.add(rotor);
+    if (kind === 'car' || kind === 'police') {
+      const palette = [0xef4444, 0x38bdf8, 0xf59e0b, 0x22c55e, 0xe2e8f0];
+      const col = kind === 'police' ? 0xf8fafc : palette[Math.floor(Math.random() * palette.length)];
+      const bodyMat = this._trackMat(new THREE.MeshStandardMaterial({ color: col, roughness: 0.3, metalness: 0.5 }));
+      const chassis = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(2.3, 0.85, 4.9)), bodyMat);
+      chassis.position.y = 0.7;
+      chassis.castShadow = true;
+      const cabin = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(1.9, 0.7, 2.4)), kind === 'police' ? darkMat : glassMat);
+      cabin.position.set(0, 1.4, -0.25);
+      const roof = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(1.85, 0.14, 2.1)), bodyMat);
+      roof.position.set(0, 1.78, -0.25);
+      group.add(chassis, cabin, roof);
+
+      // 4 wheels
+      [[-1.15, 0.45, 1.4], [1.15, 0.45, 1.4], [-1.15, 0.45, -1.4], [1.15, 0.45, -1.4]].forEach(([wx, wy, wz]) => {
+        const wh = new THREE.Mesh(wheelGeo, darkMat); wh.position.set(wx, wy, wz); group.add(wh);
+      });
+      // Headlights & taillights
+      const hlGeo = this._trackGeo(new THREE.BoxGeometry(0.48, 0.22, 0.12));
+      [-0.75, 0.75].forEach((lx) => {
+        const hl = new THREE.Mesh(hlGeo, headMat); hl.position.set(lx, 0.78, 2.46); group.add(hl);
+        const tl = new THREE.Mesh(hlGeo, tailMat); tl.position.set(lx, 0.78, -2.46); group.add(tl);
+      });
+
+      if (kind === 'police') {
+        const rBar = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(0.65, 0.26, 0.42)), this._trackMat(new THREE.MeshBasicMaterial({ color: 0xef4444 })));
+        const bBar = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(0.65, 0.26, 0.42)), this._trackMat(new THREE.MeshBasicMaterial({ color: 0x3b82f6 })));
+        rBar.position.set(-0.35, 1.98, -0.2);
+        bBar.position.set(0.35, 1.98, -0.2);
+        group.add(rBar, bBar);
+        this.policeBars.push({ rBar, bBar });
+      }
+    } else if (kind === 'truck') {
+      w = 3.0; h = 3.2; d = 9.4;
+      const cabMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4, metalness: 0.45 }));
+      const cargoMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55, metalness: 0.25 }));
+      const cab = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(2.8, 2.4, 2.8)), cabMat);
+      cab.position.set(0, 1.6, 3.1);
+      cab.castShadow = true;
+      const wind = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(2.5, 0.9, 0.14)), glassMat);
+      wind.position.set(0, 2.0, 4.5);
+      const trailer = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(3.0, 2.8, 6.2)), cargoMat);
+      trailer.position.set(0, 1.9, -1.6);
+      trailer.castShadow = true;
+      group.add(cab, wind, trailer);
+      [[-1.4, 0.5, 3.2], [1.4, 0.5, 3.2], [-1.4, 0.5, -0.6], [1.4, 0.5, -0.6], [-1.4, 0.5, -3.5], [1.4, 0.5, -3.5]].forEach(([wx, wy, wz]) => {
+        const wh = new THREE.Mesh(wheelGeo, darkMat); wh.position.set(wx, wy, wz); group.add(wh);
+      });
+    } else {
+      w = 3.2; h = 2.6; d = 8.4;
+      const bodyMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.3 }));
+      const fuse = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(2.6, 1.9, 4.4)), bodyMat);
+      const cockpit = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(2.2, 1.1, 1.6)), glassMat);
+      cockpit.position.set(0, 0.15, 2.1);
+      const boom = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(0.65, 0.65, 4.2)), bodyMat);
+      boom.position.set(0, 0.3, -3.8);
+      const fin = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(0.25, 1.8, 1.1)), bodyMat);
+      fin.position.set(0, 0.9, -5.6);
+      rotor = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(11.5, 0.14, 0.5)), darkMat);
+      rotor.position.set(0, 1.45, 0.2);
+      tailRotor = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(0.14, 2.2, 0.32)), darkMat);
+      tailRotor.position.set(0.28, 1.2, -5.6);
+      group.add(fuse, cockpit, boom, fin, rotor, tailRotor);
     }
 
     group.position.set(start.x, start.y, start.z);
@@ -149,30 +349,30 @@ export class MapManager {
     this.vehicleGroup.add(group);
 
     this.vehicles.push({
-      id: this._nextId('veh'),
-      kind,
-      group,
-      rotor,
+      id: this._nextId('veh'), kind, group, rotor, tailRotor,
       start: new THREE.Vector3(start.x, start.y, start.z),
       end: new THREE.Vector3(end.x, end.y, end.z),
-      t: Math.random(),
-      dir: 1,
-      speed,
-      size: { x: w, y: h, z: d },
-      detached: false,
-      destroyed: false,
-      airTime: 0,
-      body: null,
+      t: Math.random(), dir: 1, speed, size: { x: w, y: h, z: d },
+      detached: false, destroyed: false, airTime: 0, body: null,
     });
   }
 
-  _populateDefaultTraffic(airHeight = 32) {
-    this._spawnVehicle('car', { x: -65, y: 1.0, z: 3 }, { x: 65, y: 1.0, z: 3 }, 0.11);
-    this._spawnVehicle('police', { x: 65, y: 1.0, z: -3 }, { x: -65, y: 1.0, z: -3 }, 0.13);
-    this._spawnVehicle('truck', { x: -3, y: 1.7, z: -65 }, { x: -3, y: 1.7, z: 65 }, 0.075);
-    this._spawnVehicle('car', { x: 3, y: 1.0, z: 65 }, { x: 3, y: 1.0, z: -65 }, 0.12);
-    this._spawnVehicle('heli', { x: -50, y: airHeight, z: -22 }, { x: 50, y: airHeight, z: 18 }, 0.09);
-    this._spawnVehicle('heli', { x: 45, y: airHeight + 8, z: -34 }, { x: -45, y: airHeight + 8, z: -20 }, 0.07);
+  _populateTraffic(airHeight = 42) {
+    const lanes = [
+      ['car', { x: -120, y: 0.1, z: 3 }, { x: 120, y: 0.1, z: 3 }, 0.08],
+      ['police', { x: 120, y: 0.1, z: -3 }, { x: -120, y: 0.1, z: -3 }, 0.095],
+      ['truck', { x: -3, y: 0.1, z: -120 }, { x: -3, y: 0.1, z: 120 }, 0.05],
+      ['car', { x: 3, y: 0.1, z: 120 }, { x: 3, y: 0.1, z: -120 }, 0.085],
+      ['car', { x: -120, y: 0.1, z: 61 }, { x: 120, y: 0.1, z: 61 }, 0.075],
+      ['police', { x: 120, y: 0.1, z: -61 }, { x: -120, y: 0.1, z: -61 }, 0.088],
+      ['truck', { x: -61, y: 0.1, z: -120 }, { x: -61, y: 0.1, z: 120 }, 0.048],
+      ['car', { x: 61, y: 0.1, z: 120 }, { x: 61, y: 0.1, z: -120 }, 0.08],
+      ['car', { x: -120, y: 0.1, z: -55 }, { x: 120, y: 0.1, z: -55 }, 0.07],
+      ['car', { x: 55, y: 0.1, z: -120 }, { x: 55, y: 0.1, z: 120 }, 0.072],
+      ['heli', { x: -90, y: airHeight, z: -30 }, { x: 90, y: airHeight, z: 30 }, 0.06],
+      ['heli', { x: 80, y: airHeight + 10, z: -60 }, { x: -80, y: airHeight + 10, z: -20 }, 0.052],
+    ];
+    lanes.forEach(([k, s, e, sp]) => this._spawnVehicle(k, s, e, sp));
   }
 
   loadMap(mapId) {
@@ -182,195 +382,162 @@ export class MapManager {
     this.scene.background = new THREE.Color(preset.skyColor);
     this.scene.fog = new THREE.FogExp2(preset.fogColor, preset.fogDensity);
 
-    if (preset.id === 'downtown') this._buildDowntown();
-    else if (preset.id === 'harbor') this._buildHarbor();
+    if (preset.id === 'downtown') this._buildDowntown(preset.isNight);
+    else if (preset.id === 'harbor') this._buildHarbor(preset.isNight);
     else if (preset.id === 'coastal') this._buildCoastal();
     else if (preset.id === 'cyberpunk') this._buildCyberpunk();
     else if (preset.id === 'desert') this._buildDesert();
-    else this._buildAlpine();
-
+    else this._buildAlpine(preset.isNight);
     return preset;
   }
 
-  _buildDowntown() {
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(240, 240)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.92 })), 0, 0, 0, -Math.PI / 2);
-    const roadMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.88 }));
-    this._addStatic(this._trackGeo(new THREE.BoxGeometry(160, 0.08, 12)), roadMat, 0, 0.04, 0);
-    this._addStatic(this._trackGeo(new THREE.BoxGeometry(12, 0.08, 160)), roadMat, 0, 0.04, 0);
-
-    const glass = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.65, roughness: 0.2 }));
-    const steel = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.38 }));
-    const slate = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x818cf8, metalness: 0.55, roughness: 0.25 }));
-
-    const towers = [
-      { x: -28, z: -28, tiers: 5, w: 12, d: 12, m: glass },
-      { x: -12, z: -30, tiers: 4, w: 10, d: 10, m: steel },
-      { x: 16, z: -28, tiers: 6, w: 13, d: 13, m: slate },
-      { x: 32, z: -22, tiers: 4, w: 11, d: 11, m: glass },
-      { x: -28, z: 22, tiers: 5, w: 12, d: 11, m: steel },
-      { x: 20, z: 22, tiers: 5, w: 13, d: 12, m: glass },
-    ];
-    towers.forEach((sp) => {
-      let prev = null;
-      for (let f = 0; f < sp.tiers; f++) {
-        const taper = 1 - f * 0.06;
-        prev = this._addBox({
-          prefix: 'sky', x: sp.x, y: 3.7 + f * 7.2, z: sp.z, w: sp.w * taper, h: 7.0, d: sp.d * taper,
-          material: f === 0 ? steel : sp.m, type: 'skyscraper', hp: f === 0 ? 115 : 70,
-          debrisColors: [0x38bdf8, 0x94a3b8, 0x1e293b], supportedBy: prev, points: 180 + f * 40,
-        });
-      }
-      if (sp.tiers >= 5) this._addDome({ prefix: 'atrm', x: sp.x, y: sp.tiers * 7.2 + 0.5, z: sp.z, r: sp.w * 0.34, material: glass, supportedBy: prev });
-    });
-
-    const pL = this._addBox({ prefix: 'brp', x: -15, y: 7, z: 0, w: 3, h: 14, d: 4, material: steel, type: 'bridge', hp: 85 });
-    const pR = this._addBox({ prefix: 'brp', x: 15, y: 7, z: 0, w: 3, h: 14, d: 4, material: steel, type: 'bridge', hp: 85 });
-    this._addBox({ prefix: 'brdeck', x: -7.5, y: 14.9, z: 0, w: 15, h: 1.8, d: 6, material: steel, type: 'bridge', hp: 65, supportedBy: pL });
-    this._addBox({ prefix: 'brdeck', x: 7.5, y: 14.9, z: 0, w: 15, h: 1.8, d: 6, material: steel, type: 'bridge', hp: 65, supportedBy: pR });
-    this._populateDefaultTraffic(36);
+  _buildTower(x, z, tiers, w, d, h, mats, corniceMat, isSpire, debrisColors, type = 'skyscraper') {
+    let prev = null;
+    for (let f = 0; f < tiers; f++) {
+      const taper = 1 - f * 0.05;
+      prev = this._addBox({
+        prefix: 'twr', x, y: h * 0.5 + f * h, z,
+        w: w * taper, h: h - 0.06, d: d * taper,
+        material: f === 0 ? corniceMat : mats[f % mats.length],
+        cornice: f === tiers - 1 || f === 0,
+        corniceMat,
+        rooftop: f === tiers - 1,
+        spire: isSpire && f === tiers - 1,
+        type, hp: f === 0 ? 120 : 75,
+        debrisColors, supportedBy: prev, points: 160 + f * 40,
+      });
+    }
+    return prev;
   }
 
-  _buildHarbor() {
-    this._addStatic(this._trackGeo(new THREE.BoxGeometry(160, 0.5, 110)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.9 })), 0, -0.25, -18);
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(260, 140)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0c4a6e, roughness: 0.25, metalness: 0.45 })), 0, -0.18, 65, -Math.PI / 2);
+  _buildDowntown(isNight) {
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(360, 360)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x162032, roughness: 0.92 })), 0, 0, 0, -Math.PI / 2);
+    this._addRoadGrid(isNight, 0x1e293b, 0xfacc15);
+
+    const podium = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.45 }));
+    const f1 = this._createFacadeMaterial('#1e3a5f', ['#fde68a', '#bae6fd', '#e0f2fe'], isNight, 4, 4);
+    const f2 = this._createFacadeMaterial('#273449', ['#fef08a', '#93c5fd', '#ffffff'], isNight, 5, 4);
+    const f3 = this._createFacadeMaterial('#312e59', ['#c4b5fd', '#fde68a', '#7dd3fc'], isNight, 4, 3);
+
+    const blocks = [
+      [-30, -30, 6, 16, 16, 8, [f1, f2], true], [-28, 30, 5, 14, 14, 7.6, [f2, f3], false],
+      [30, -30, 7, 17, 16, 8, [f3, f1], true], [30, 30, 5, 15, 14, 7.8, [f1, f3], true],
+      [-88, -28, 4, 16, 15, 7.5, [f2], false], [-88, 30, 5, 16, 16, 7.5, [f1, f2], true],
+      [88, -30, 6, 16, 16, 7.8, [f3], true], [88, 30, 4, 15, 15, 7.5, [f2, f1], false],
+      [-30, -88, 5, 16, 15, 7.6, [f1], true], [30, -88, 4, 15, 14, 7.4, [f3], false],
+      [-30, 88, 4, 15, 15, 7.4, [f2], false], [30, 88, 5, 16, 15, 7.6, [f1, f3], true],
+    ];
+    blocks.forEach(([x, z, t, w, d, h, m, sp]) => this._buildTower(x, z, t, w, d, h, m, podium, sp, [0x38bdf8, 0xfde68a, 0x334155]));
+    this._populateTraffic(44);
+  }
+
+  _buildHarbor(isNight) {
+    this._addStatic(this._trackGeo(new THREE.BoxGeometry(340, 0.5, 220)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x3f4854, roughness: 0.9 })), 0, -0.25, -40);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(420, 220)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0c4a6e, roughness: 0.25, metalness: 0.45 })), 0, -0.18, 120, -Math.PI / 2);
+    this._addRoadGrid(isNight, 0x2a3340, 0xf59e0b);
 
     const tankMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.45, roughness: 0.3 }));
-    [[-24, -22], [-13, -22], [-18.5, -12], [18, -24], [29, -24], [23.5, -14], [0, -34], [10, -34]].forEach(([x, z]) => {
-      this._addCyl({ prefix: 'fuel', x, y: 4.5, z, r: 4.2, h: 9, material: tankMat, type: 'tank', hp: 50, explosive: true, explosionRadius: 22, explosionForce: 120, explosionDamage: 170, debrisColors: [0xdc2626, 0xf97316, 0x1f2937], points: 300 });
+    [[-34, -30], [-20, -30], [-27, -18], [22, -32], [36, -32], [29, -20], [-84, -30], [84, -30], [0, -88], [16, -88]].forEach(([x, z]) => {
+      this._addCyl({ prefix: 'fuel', x, y: 5.5, z, r: 5.2, h: 11, material: tankMat, type: 'tank', hp: 50, explosive: true, explosionRadius: 28, explosionForce: 135, explosionDamage: 185, debrisColors: [0xdc2626, 0xf97316, 0x1f2937], points: 320 });
     });
 
-    const cColors = [0x0284c7, 0xea580c, 0x16a34a, 0xd97706];
-    const cMats = cColors.map((c) => this._trackMat(new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 })));
-    [[-22, 12, 3], [-11, 12, 2], [4, 12, 3], [15, 12, 2]].forEach(([x, z, lv], si) => {
+    const cMats = [0x0284c7, 0xea580c, 0x16a34a, 0xd97706].map((c) => this._trackMat(new THREE.MeshStandardMaterial({ color: c, roughness: 0.58 })));
+    [[-32, 26, 3], [-18, 26, 2], [20, 26, 3], [34, 26, 2], [-86, 26, 3], [86, 26, 3]].forEach(([x, z, lv], si) => {
       let prev = null;
       for (let l = 0; l < lv; l++) {
-        prev = this._addBox({ prefix: 'ctr', x, y: 2 + l * 4, z, w: 9.2, h: 3.9, d: 4.2, material: cMats[(si + l) % cMats.length], type: 'container', hp: 60, supportedBy: prev, debrisColors: [cColors[(si + l) % cColors.length], 0x334155] });
+        prev = this._addBox({ prefix: 'ctr', x, y: 2.2 + l * 4.4, z, w: 11, h: 4.2, d: 5.2, material: cMats[(si + l) % cMats.length], type: 'container', hp: 60, supportedBy: prev, debrisColors: [0xea580c, 0x334155] });
       }
     });
 
     const craneMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.55, roughness: 0.35 }));
-    [-16, 20].forEach((cx) => {
-      const leg = this._addBox({ prefix: 'crn', x: cx - 5, y: 12, z: 28, w: 2.2, h: 24, d: 2.2, material: craneMat, type: 'crane', hp: 75 });
-      this._addBox({ prefix: 'crn', x: cx + 5, y: 12, z: 28, w: 2.2, h: 24, d: 2.2, material: craneMat, type: 'crane', hp: 75 });
-      this._addBox({ prefix: 'crnbm', x: cx, y: 25, z: 30, w: 16, h: 2.4, d: 14, material: craneMat, type: 'crane', hp: 60, supportedBy: leg, points: 320 });
+    [-38, 0, 38].forEach((cx) => {
+      const leg = this._addBox({ prefix: 'crn', x: cx - 6, y: 14, z: 68, w: 2.5, h: 28, d: 2.5, material: craneMat, type: 'crane', hp: 75 });
+      this._addBox({ prefix: 'crn', x: cx + 6, y: 14, z: 68, w: 2.5, h: 28, d: 2.5, material: craneMat, type: 'crane', hp: 75 });
+      this._addBox({ prefix: 'crnbm', x: cx, y: 29, z: 70, w: 18, h: 2.8, d: 15, material: craneMat, type: 'crane', hp: 60, supportedBy: leg, points: 320 });
     });
-    this._populateDefaultTraffic(32);
+    this._populateTraffic(38);
   }
 
   _buildCoastal() {
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(240, 120)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.95 })), 0, 0, -35, -Math.PI / 2);
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(260, 160)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.18, metalness: 0.3 })), 0, -0.22, 62, -Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(360, 190)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.95 })), 0, 0, -60, -Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(420, 220)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.18, metalness: 0.3 })), 0, -0.22, 120, -Math.PI / 2);
+    this._addRoadGrid(false, 0x64748b, 0xfef9c3);
 
-    const wall = this._trackMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }));
-    const coral = this._trackMat(new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.45 }));
-    [[-28, -26, 4, 18], [0, -32, 5, 22], [30, -24, 4, 16]].forEach(([x, z, tiers, w]) => {
-      let prev = null;
-      for (let f = 0; f < tiers; f++) {
-        prev = this._addBox({ prefix: 'htl', x, y: 3.5 + f * 6.4, z, w: w - f * 1.1, h: 6.2, d: 12 - f * 0.6, material: f % 2 ? coral : wall, type: 'hotel', hp: 65, supportedBy: prev, debrisColors: [0xf8fafc, 0xfb7185] });
-      }
-      this._addDome({ prefix: 'pav', x, y: tiers * 6.4 + 0.4, z, r: 4.5, material: coral, supportedBy: prev });
+    const h1 = this._createFacadeMaterial('#f8fafc', ['#38bdf8', '#e0f2fe', '#fef08a'], false, 5, 3);
+    const h2 = this._createFacadeMaterial('#fda4af', ['#ffffff', '#bae6fd'], false, 4, 3);
+    const trim = this._trackMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }));
+    [[-34, -30, 4, 20], [34, -30, 5, 22], [-88, -32, 4, 18], [88, -32, 4, 18], [-32, -88, 5, 20], [32, -88, 4, 18]].forEach(([x, z, tiers, w]) => {
+      const top = this._buildTower(x, z, tiers, w, 14, 7, [h1, h2], trim, false, [0xf8fafc, 0xfb7185], 'hotel');
+      this._addDome({ prefix: 'pav', x, y: tiers * 7, z, r: 4.2, material: trim, supportedBy: top });
     });
 
     const wood = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 }));
-    [-20, 18].forEach((px) => {
+    [-36, 36].forEach((px) => {
       let prev = null;
-      for (let s = 0; s < 4; s++) {
-        const z = 8 + s * 10;
-        const post = this._addBox({ prefix: 'ppst', x: px, y: 1.5, z, w: 6, h: 3, d: 2.2, material: wood, type: 'pier', hp: 45 });
-        this._addBox({ prefix: 'pdeck', x: px, y: 3.5, z, w: 8.5, h: 1.1, d: 9.6, material: wood, type: 'pier', hp: 40, supportedBy: prev || post });
+      for (let s = 0; s < 5; s++) {
+        const z = 24 + s * 12;
+        const post = this._addBox({ prefix: 'ppst', x: px, y: 1.5, z, w: 6.5, h: 3, d: 2.4, material: wood, type: 'pier', hp: 45 });
+        this._addBox({ prefix: 'pdeck', x: px, y: 3.5, z, w: 9.5, h: 1.1, d: 11.4, material: wood, type: 'pier', hp: 40, supportedBy: prev || post });
         prev = post;
       }
     });
-
-    const rock = this._trackMat(new THREE.MeshStandardMaterial({ color: 0xd6b98c, roughness: 0.96 }));
-    for (let i = -3; i <= 3; i++) {
-      this._addBox({ prefix: 'trn', x: i * 11, y: 1.8, z: -6, w: 8.8, h: 3.6, d: 7.5, material: rock, type: 'terrain', hp: 50 });
-    }
-    this._populateDefaultTraffic(30);
+    this._populateTraffic(36);
   }
 
   _buildCyberpunk() {
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(240, 240)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0f0722, roughness: 0.82 })), 0, 0, 0, -Math.PI / 2);
-    const roadMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.7 }));
-    this._addStatic(this._trackGeo(new THREE.BoxGeometry(170, 0.08, 12)), roadMat, 0, 0.04, 0);
-    this._addStatic(this._trackGeo(new THREE.BoxGeometry(12, 0.08, 170)), roadMat, 0, 0.04, 0);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(360, 360)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0d061f, roughness: 0.82 })), 0, 0, 0, -Math.PI / 2);
+    this._addRoadGrid(true, 0x160d2e, 0x22d3ee);
 
-    const corpMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x1e1b4b, metalness: 0.75, roughness: 0.25 }));
-    const neonColors = [0xe879f9, 0x22d3ee, 0xf43f5e, 0xa3e635];
-    const neonMats = neonColors.map((c) => this._trackMat(new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.85, roughness: 0.2 })));
+    const corp = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x1e1b4b, metalness: 0.78, roughness: 0.25 }));
+    const n1 = this._createFacadeMaterial('#140d2b', ['#e879f9', '#22d3ee', '#f43f5e'], true, 5, 5, '#e879f9');
+    const n2 = this._createFacadeMaterial('#0b1530', ['#22d3ee', '#a3e635', '#f472b6'], true, 4, 4, '#22d3ee');
+    const holoMat = this._trackMat(new THREE.MeshBasicMaterial({ color: 0xe879f9 }));
 
-    [[-26, -24, 6], [24, -26, 7], [-24, 22, 5], [26, 20, 6], [0, -34, 8]].forEach(([x, z, tiers], ti) => {
-      let prev = null;
-      for (let f = 0; f < tiers; f++) {
-        const taper = 1 - f * 0.07;
-        prev = this._addBox({
-          prefix: 'neo', x, y: 4 + f * 7.6, z, w: 13 * taper, h: 7.4, d: 13 * taper,
-          material: f % 2 === 1 ? neonMats[(ti + f) % neonMats.length] : corpMat,
-          type: 'skyscraper', hp: 72, supportedBy: prev, debrisColors: [neonColors[(ti + f) % neonColors.length], 0x312e81], points: 240,
-        });
-      }
-      // Holographic billboard topper
-      this._addBox({ prefix: 'holo', x, y: tiers * 7.6 + 2.8, z, w: 9, h: 4.5, d: 0.8, material: neonMats[ti % neonMats.length], type: 'billboard', hp: 35, supportedBy: prev, debrisColors: [neonColors[ti % neonMats.length], 0xffffff], points: 280 });
+    [[-30, -30, 7], [30, -30, 8], [-30, 30, 6], [30, 30, 7], [-88, -30, 6], [88, -30, 6], [-88, 30, 5], [88, 30, 5]].forEach(([x, z, tiers]) => {
+      const top = this._buildTower(x, z, tiers, 16, 15, 8.2, [n1, n2], corp, true, [0xe879f9, 0x22d3ee, 0x312e81]);
+      this._addBox({ prefix: 'holo', x, y: tiers * 8.2 + 2.6, z, w: 10, h: 4.2, d: 0.8, material: holoMat, type: 'billboard', hp: 35, supportedBy: top, debrisColors: [0xe879f9, 0x22d3ee], points: 280 });
     });
-
-    // Elevated monorail track
-    const railMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45 }));
-    for (let x = -40; x <= 40; x += 20) {
-      const p = this._addBox({ prefix: 'mpil', x, y: 7.5, z: -12, w: 2.2, h: 15, d: 2.2, material: corpMat, type: 'bridge', hp: 65 });
-      this._addBox({ prefix: 'mrail', x, y: 15.8, z: -12, w: 19.6, h: 1.5, d: 3.4, material: railMat, type: 'bridge', hp: 50, supportedBy: p });
-    }
-    this._populateDefaultTraffic(40);
+    this._populateTraffic(46);
   }
 
   _buildDesert() {
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(260, 260)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0xd6b07c, roughness: 0.96 })), 0, 0, 0, -Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(360, 360)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0xd6b07c, roughness: 0.96 })), 0, 0, 0, -Math.PI / 2);
+    this._addRoadGrid(false, 0x78716c, 0xfef08a);
+
     const concrete = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.88 }));
     const olive = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x4d5d42, roughness: 0.78 }));
     const siloRed = this._trackMat(new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0.4, roughness: 0.35 }));
 
-    // Missile silos (massive chain-reaction blasts)
-    [[-22, -26], [-8, -26], [8, -26], [22, -26]].forEach(([x, z]) => {
-      this._addCyl({ prefix: 'silo', x, y: 6, z, r: 4.5, h: 12, material: siloRed, type: 'silo', hp: 55, explosive: true, explosionRadius: 28, explosionForce: 150, explosionDamage: 220, debrisColors: [0xb91c1c, 0xf97316, 0x374151], points: 400 });
+    [[-30, -30], [-16, -30], [16, -30], [30, -30], [-86, -30], [86, -30]].forEach(([x, z]) => {
+      this._addCyl({ prefix: 'silo', x, y: 6.5, z, r: 5.0, h: 13, material: siloRed, type: 'silo', hp: 55, explosive: true, explosionRadius: 30, explosionForce: 155, explosionDamage: 225, debrisColors: [0xb91c1c, 0xf97316, 0x374151], points: 400 });
     });
-
-    // Reinforced bunkers + ammo depots
-    [[-30, 14], [0, 18], [30, 14]].forEach(([x, z]) => {
-      this._addBox({ prefix: 'bnkr', x, y: 3.2, z, w: 16, h: 6.4, d: 10, material: concrete, type: 'bunker', hp: 110, debrisColors: [0x9ca3af, 0x6b7280] });
-      this._addBox({ prefix: 'ammo', x: x + 10, y: 2.2, z, w: 4.8, h: 4.4, d: 4.8, material: siloRed, type: 'depot', hp: 35, explosive: true, explosionRadius: 18, explosionForce: 110, explosionDamage: 150 });
+    [[-32, 30], [32, 30], [-86, 30], [86, 30]].forEach(([x, z]) => {
+      const base = this._addBox({ prefix: 'hgr', x, y: 4.5, z, w: 20, h: 9, d: 15, material: olive, type: 'hangar', hp: 85 });
+      this._addDome({ prefix: 'rdr', x, y: 9.2, z, r: 5.2, material: concrete, supportedBy: base, type: 'radar', points: 260 });
     });
-
-    // Hangars & radar dishes
-    [-28, 28].forEach((x) => {
-      const base = this._addBox({ prefix: 'hgr', x, y: 4, z: -6, w: 18, h: 8, d: 14, material: olive, type: 'hangar', hp: 80 });
-      this._addDome({ prefix: 'rdr', x, y: 8.2, z: -6, r: 5.0, material: concrete, supportedBy: base, type: 'radar', points: 260 });
-    });
-    this._populateDefaultTraffic(34);
+    this._populateTraffic(38);
   }
 
-  _buildAlpine() {
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(260, 260)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.94 })), 0, 0, 0, -Math.PI / 2);
-    // Reservoir water held behind dam wall
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(180, 90)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.2, metalness: 0.4 })), 0, 12, -55, -Math.PI / 2);
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(180, 90)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.22 })), 0, -0.1, 45, -Math.PI / 2);
+  _buildAlpine(isNight) {
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(360, 360)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.94 })), 0, 0, 0, -Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(320, 120)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.2, metalness: 0.4 })), 0, 14, -100, -Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(320, 120)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.22 })), 0, -0.1, 100, -Math.PI / 2);
+    this._addRoadGrid(isNight, 0x334155, 0xe2e8f0);
 
     const damMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 }));
-    for (let i = -3; i <= 3; i++) {
-      const bot = this._addBox({ prefix: 'dam', x: i * 12, y: 6, z: -12, w: 11.8, h: 12, d: 8, material: damMat, type: 'dam', hp: 95, debrisColors: [0x94a3b8, 0x38bdf8], points: 250 });
-      this._addBox({ prefix: 'damt', x: i * 12, y: 15, z: -12, w: 11.8, h: 6, d: 5.5, material: damMat, type: 'dam', hp: 70, supportedBy: bot, debrisColors: [0xcbd5e1, 0x38bdf8], points: 220 });
+    for (let i = -5; i <= 5; i++) {
+      const bot = this._addBox({ prefix: 'dam', x: i * 16, y: 7, z: -32, w: 15.6, h: 14, d: 9, material: damMat, type: 'dam', hp: 95, debrisColors: [0x94a3b8, 0x38bdf8], points: 250 });
+      this._addBox({ prefix: 'damt', x: i * 16, y: 17, z: -32, w: 15.6, h: 6, d: 6, material: damMat, type: 'dam', hp: 70, supportedBy: bot, debrisColors: [0xcbd5e1, 0x38bdf8], points: 220 });
     }
-
-    // Cooling towers
     const towerMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.72 }));
-    [-32, 32].forEach((x) => {
-      this._addCyl({ prefix: 'cool', x, y: 11, z: 16, rTop: 5.2, rBot: 8.2, h: 22, material: towerMat, type: 'skyscraper', hp: 85, debrisColors: [0xcbd5e1, 0x64748b], points: 320 });
+    [-38, 38, -86, 86].forEach((x) => {
+      this._addCyl({ prefix: 'cool', x, y: 13, z: 28, rTop: 5.8, rBot: 9.2, h: 26, material: towerMat, type: 'skyscraper', hp: 85, debrisColors: [0xcbd5e1, 0x64748b], points: 320 });
     });
-
-    // High-voltage transformer towers
-    const hvMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x60a5fa, metalness: 0.8, roughness: 0.25 }));
-    [-14, 0, 14].forEach((x) => {
-      this._addCyl({ prefix: 'hv', x, y: 7, z: 18, r: 1.6, h: 14, material: hvMat, type: 'transformer', hp: 45, explosive: true, explosionRadius: 16, explosionForce: 85, explosionDamage: 120, debrisColors: [0x60a5fa, 0xfef08a], points: 220 });
+    const hvMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x60a5fa, emissive: 0x1d4ed8, emissiveIntensity: 0.45, metalness: 0.8, roughness: 0.25 }));
+    [-20, 0, 20].forEach((x) => {
+      this._addCyl({ prefix: 'hv', x, y: 8, z: 32, r: 1.8, h: 16, material: hvMat, type: 'transformer', hp: 45, explosive: true, explosionRadius: 18, explosionForce: 95, explosionDamage: 130, debrisColors: [0x60a5fa, 0xfef08a], points: 220 });
     });
-    this._populateDefaultTraffic(36);
+    this._populateTraffic(42);
   }
 
   damageVehiclesInRadius(origin, radius, force, damage, onDestroyed) {
@@ -379,11 +546,12 @@ export class MapManager {
       const v = this.vehicles[i];
       if (v.destroyed) continue;
       const p = v.group.position;
-      const dx = p.x - origin.x;
-      const dy = p.y - origin.y;
-      const dz = p.z - origin.z;
+      const dx = p.x - origin.x, dy = p.y - origin.y, dz = p.z - origin.z;
       const dSq = dx * dx + dy * dy + dz * dz;
       if (dSq > rSq) continue;
+      const d = Math.sqrt(dSq) || 1;
+      const falloff = this.physicsWorld.getDistanceFalloff(d, radius, 1.6);
+      if (falloff <= 0.02) continue;
 
       if (!v.detached) {
         v.detached = true;
@@ -391,26 +559,19 @@ export class MapManager {
           mass: v.kind === 'truck' ? 8 : 3.2,
           shape: new CANNON.Box(new CANNON.Vec3(v.size.x * 0.5, v.size.y * 0.5, v.size.z * 0.5)),
           position: new CANNON.Vec3(p.x, p.y, p.z),
-          linearDamping: 0.08,
-          angularDamping: 0.15,
+          linearDamping: 0.08, angularDamping: 0.15,
         });
         body.quaternion.set(v.group.quaternion.x, v.group.quaternion.y, v.group.quaternion.z, v.group.quaternion.w);
         this.physicsWorld.world.addBody(body);
         v.body = body;
       }
-
-      const d = Math.sqrt(dSq) || 1;
-      const falloff = Math.max(0.25, 1 - d / radius);
       const imp = force * 0.25 * falloff;
       v.body.wakeUp();
       v.body.velocity.x += (dx / d) * imp;
       v.body.velocity.y += (dy / d) * imp + imp * 0.65;
       v.body.velocity.z += (dz / d) * imp;
       v.body.angularVelocity.set((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
-
-      if (damage * falloff >= 80) {
-        this._destroyVehicle(v, onDestroyed);
-      }
+      if (damage * falloff >= 70) this._destroyVehicle(v, onDestroyed);
     }
   }
 
@@ -419,20 +580,24 @@ export class MapManager {
     v.destroyed = true;
     const pos = v.group.position.clone();
     v.group.visible = false;
-    if (v.body) {
-      this.physicsWorld.world.removeBody(v.body);
-      v.body = null;
-    }
+    if (v.body) { this.physicsWorld.world.removeBody(v.body); v.body = null; }
     this.physicsWorld.spawnParticles(pos.x, pos.y + 0.8, pos.z, 18, { color: 0xff6b1a, altColor: 0xfef08a, speed: 18, size: 1.5, maxLife: 0.75, gravity: 2 });
     if (onDestroyed) onDestroyed(v, pos);
   }
 
   update(dt, onVehicleDestroyed) {
+    this._blinkTime += dt;
+    const flash = Math.floor(this._blinkTime * 6) % 2 === 0;
+    for (let i = 0; i < this.policeBars.length; i++) {
+      this.policeBars[i].rBar.visible = flash;
+      this.policeBars[i].bBar.visible = !flash;
+    }
+
     for (let i = 0; i < this.vehicles.length; i++) {
       const v = this.vehicles[i];
       if (v.destroyed) continue;
-      if (v.rotor) v.rotor.rotation.y += dt * 22;
-
+      if (v.rotor) v.rotor.rotation.y += dt * 24;
+      if (v.tailRotor) v.tailRotor.rotation.x += dt * 30;
       if (!v.detached) {
         v.t += dt * v.speed * v.dir;
         if (v.t >= 1) { v.t = 1; v.dir = -1; v.group.lookAt(v.start); }
@@ -455,12 +620,15 @@ export class MapManager {
       if (this.vehicles[i].body) this.physicsWorld.world.removeBody(this.vehicles[i].body);
     }
     this.vehicles.length = 0;
+    this.policeBars.length = 0;
     while (this.vehicleGroup.children.length > 0) this.vehicleGroup.remove(this.vehicleGroup.children[0]);
     while (this.mapGroup.children.length > 0) this.mapGroup.remove(this.mapGroup.children[0]);
     for (let i = 0; i < this.disposableGeometries.length; i++) this.disposableGeometries[i].dispose();
     this.disposableGeometries.length = 0;
     for (let i = 0; i < this.disposableMaterials.length; i++) this.disposableMaterials[i].dispose();
     this.disposableMaterials.length = 0;
+    for (let i = 0; i < this.disposableTextures.length; i++) this.disposableTextures[i].dispose();
+    this.disposableTextures.length = 0;
   }
 
   dispose() {

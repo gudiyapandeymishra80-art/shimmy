@@ -41,27 +41,36 @@ export default function App() {
     const container = mountRef.current;
     if (!container) return;
 
+    const getSize = () => ({
+      w: Math.max(1, window.innerWidth),
+      h: Math.max(1, window.innerHeight),
+    });
+    const initial = getSize();
+
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(52, container.clientWidth / container.clientHeight, 0.5, 500);
+    const camera = new THREE.PerspectiveCamera(50, initial.w / initial.h, 0.5, 650);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setSize(initial.w, initial.h);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+    const hemiLight = new THREE.HemisphereLight(0x3b82f6, 0x1e293b, 0.65);
+    scene.add(hemiLight);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
     scene.add(ambientLight);
-    const sunLight = new THREE.DirectionalLight(0xfff3d6, 1.5);
-    sunLight.position.set(55, 85, 40);
+    const sunLight = new THREE.DirectionalLight(0xbfd9ff, 1.05);
+    sunLight.position.set(65, 110, 55);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(1024, 1024);
-    sunLight.shadow.camera.left = -80; sunLight.shadow.camera.right = 80;
-    sunLight.shadow.camera.top = 80; sunLight.shadow.camera.bottom = -80;
+    sunLight.shadow.camera.left = -120; sunLight.shadow.camera.right = 120;
+    sunLight.shadow.camera.top = 120; sunLight.shadow.camera.bottom = -120;
     scene.add(sunLight);
 
     const soundSynth = new SoundSynth();
     const cameraCtrl = new CameraController(camera, renderer.domElement);
+    cameraCtrl.radius = initial.w > initial.h ? 105 : 132;
 
     const handleVehicleBoom = () => {
       soundSynth.playVehicleHorn();
@@ -76,7 +85,7 @@ export default function App() {
     const physicsWorld = new PhysicsWorld(scene, {
       onStructureDestroyed: (structure) => {
         soundSynth.playCrash(structure.type === 'skyscraper');
-        if (structure.type === 'skyscraper') { cameraCtrl.triggerSlowMo(1.0, 0.36); cameraCtrl.addTrauma(0.45); }
+        if (structure.type === 'skyscraper') { cameraCtrl.triggerSlowMo(0.95, 0.38); cameraCtrl.addTrauma(0.45); }
         setScore((prev) => prev + structure.points);
         setCombo((prev) => prev + 1);
         resetComboSoon();
@@ -90,6 +99,9 @@ export default function App() {
     const mapManager = new MapManager(scene, physicsWorld);
     const applyLighting = (preset) => {
       ambientLight.intensity = preset.ambientIntensity;
+      hemiLight.color.setHex(preset.hemiSky);
+      hemiLight.groundColor.setHex(preset.hemiGround);
+      hemiLight.intensity = preset.hemiIntensity;
       sunLight.color.setHex(preset.sunColor);
       sunLight.intensity = preset.sunIntensity;
     };
@@ -119,12 +131,19 @@ export default function App() {
     renderer.domElement.addEventListener('pointerup', handleTap);
 
     const onResize = () => {
-      if (!container) return;
-      camera.aspect = container.clientWidth / container.clientHeight;
+      const { w, h } = getSize();
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setSize(w, h);
+    };
+    let orientTimer = null;
+    const onOrientation = () => {
+      onResize();
+      if (orientTimer) clearTimeout(orientTimer);
+      orientTimer = setTimeout(onResize, 220);
     };
     window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onOrientation);
 
     engineRef.current = { mapManager, physicsWorld, weaponSystem, cameraCtrl, soundSynth, applyLighting };
 
@@ -152,8 +171,10 @@ export default function App() {
 
     return () => {
       cancelAnimationFrame(animId);
+      if (orientTimer) clearTimeout(orientTimer);
       if (comboTimerRef.current) clearTimeout(comboTimerRef.current);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onOrientation);
       renderer.domElement.removeEventListener('pointerup', handleTap);
       cameraCtrl.dispose(); weaponSystem.dispose(); mapManager.dispose(); physicsWorld.dispose(); soundSynth.dispose(); renderer.dispose();
       if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
@@ -218,7 +239,7 @@ export default function App() {
                   <circle cx="20" cy="20" r="18" strokeDasharray="113" strokeDashoffset={dashOffset} />
                 </svg>
               )}
-              <Icon size={19} />
+              <Icon size={18} />
               <span>{w.label}</span>
             </button>
           );
