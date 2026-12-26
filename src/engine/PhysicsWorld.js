@@ -29,8 +29,8 @@ export class PhysicsWorld {
     this.structureMaterial = new CANNON.Material('structure');
     this.debrisMaterial = new CANNON.Material('debris');
 
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.groundMaterial, this.debrisMaterial, { friction: 0.65, restitution: 0.18 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.structureMaterial, this.debrisMaterial, { friction: 0.55, restitution: 0.15 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.groundMaterial, this.debrisMaterial, { friction: 0.68, restitution: 0.16 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.structureMaterial, this.debrisMaterial, { friction: 0.55, restitution: 0.18 }));
     this.world.addContactMaterial(new CANNON.ContactMaterial(this.groundMaterial, this.structureMaterial, { friction: 0.85, restitution: 0.05 }));
 
     this.groundBody = new CANNON.Body({
@@ -61,9 +61,6 @@ export class PhysicsWorld {
     this._initParticlePool();
   }
 
-  /**
-   * True inverse-distance falloff curve: 1.0 at epicenter, drops sharply toward 0 at edge.
-   */
   getDistanceFalloff(distance, radius, exponent = 1.8) {
     if (radius <= 0 || distance >= radius) return 0;
     const norm = Math.max(0, 1 - distance / radius);
@@ -87,14 +84,14 @@ export class PhysicsWorld {
         mass: 1.5,
         shape: new CANNON.Box(new CANNON.Vec3(0.5, 0.5, 0.5)),
         material: this.debrisMaterial,
-        linearDamping: 0.12,
-        angularDamping: 0.22,
-        sleepSpeedLimit: 0.6,
-        sleepTimeLimit: 0.8,
+        linearDamping: 0.14,
+        angularDamping: 0.24,
+        sleepSpeedLimit: 0.65,
+        sleepTimeLimit: 0.75,
         collisionFilterGroup: COLLISION_GROUP_DEBRIS,
         collisionFilterMask: COLLISION_GROUP_GROUND | COLLISION_GROUP_STRUCTURE | COLLISION_GROUP_DEBRIS,
       });
-      this.debrisPool.push({ index: i, body, active: false, life: 0, maxLife: 6.0, scale: new THREE.Vector3(1, 1, 1) });
+      this.debrisPool.push({ index: i, body, active: false, life: 0, maxLife: 5.5, scale: new THREE.Vector3(1, 1, 1) });
     }
     this.debrisMesh.instanceMatrix.needsUpdate = true;
     if (this.debrisMesh.instanceColor) this.debrisMesh.instanceColor.needsUpdate = true;
@@ -151,13 +148,15 @@ export class PhysicsWorld {
       destroyed: false, collapseQueued: false, damagedVisual: false,
     };
 
+    // Only allow physical bounce from debris blocks; never let stray debris wipe out entire buildings.
     body.addEventListener('collide', (event) => {
       if (structure.destroyed) return;
+      if (event.body.collisionFilterGroup === COLLISION_GROUP_DEBRIS) return;
       const impactVel = Math.abs(event.contact.getImpactVelocityAlongNormal());
       const otherMass = event.body.mass > 0 ? event.body.mass : 1;
       const impulse = impactVel * otherMass;
       if (impulse >= structure.impulseThreshold) {
-        this.damageStructure(structure, impulse * 0.4, event.body.position, impulse * 0.55);
+        this.damageStructure(structure, Math.min(35, impulse * 0.25), event.body.position, impulse * 0.45);
       }
     });
 
@@ -172,9 +171,6 @@ export class PhysicsWorld {
     return structure;
   }
 
-  /**
-   * Shared damage helper that applies visible scorching & structural tilt before collapse.
-   */
   damageStructure(structure, damage, origin, force = 40) {
     if (!structure || structure.destroyed || damage <= 0) return false;
     structure.hp -= damage;
@@ -184,11 +180,10 @@ export class PhysicsWorld {
       return true;
     }
 
-    // Visual partial-damage feedback (only clones material once per damaged segment)
     if (!structure.damagedVisual && structure.hp <= structure.maxHp * 0.58) {
       structure.damagedVisual = true;
       const mesh = structure.mesh;
-      if (mesh.material && !Array.isArray(mesh.material)) {
+      if (mesh.isMesh && mesh.material && !Array.isArray(mesh.material)) {
         const cloned = mesh.material.clone();
         if (cloned.color) cloned.color.multiplyScalar(0.56);
         if (cloned.emissiveIntensity !== undefined) cloned.emissiveIntensity *= 0.35;
@@ -206,7 +201,6 @@ export class PhysicsWorld {
 
   applyExplosion(origin, radius = 20, force = 95, damage = 135, isChain = false) {
     const ox = origin.x, oy = origin.y, oz = origin.z;
-
     this.spawnParticles(ox, oy, oz, isChain ? 26 : 20, { color: 0xff6b1a, altColor: 0xffd166, speed: isChain ? 26 : 20, size: isChain ? 2.4 : 1.8, maxLife: 0.75, gravity: 2.5 });
     this.spawnParticles(ox, oy + 1.2, oz, 12, { color: 0x334155, altColor: 0x1e293b, speed: 10, size: 2.8, maxLife: 1.3, gravity: 3.5 });
     if (this.onExplosion) this.onExplosion({ origin: { x: ox, y: oy, z: oz }, radius, force, isChain });
@@ -214,16 +208,12 @@ export class PhysicsWorld {
     const rSq = radius * radius;
     for (const structure of this.structures.values()) {
       if (structure.destroyed) continue;
-      const dx = structure.position.x - ox;
-      const dy = structure.position.y - oy;
-      const dz = structure.position.z - oz;
+      const dx = structure.position.x - ox, dy = structure.position.y - oy, dz = structure.position.z - oz;
       const distSq = dx * dx + dy * dy + dz * dz;
       if (distSq > rSq) continue;
-
       const dist = Math.sqrt(distSq);
       const falloff = this.getDistanceFalloff(dist, radius, 1.8);
       if (falloff <= 0.01) continue;
-
       this.damageStructure(structure, damage * falloff, origin, force * falloff);
     }
 
@@ -236,8 +226,8 @@ export class PhysicsWorld {
       if (distSq > rSq || distSq < 0.0001) continue;
       const dist = Math.sqrt(distSq);
       const falloff = this.getDistanceFalloff(dist, radius, 1.5);
-      const strength = force * 0.45 * falloff;
-      this._cannonImpulse.set((dx / dist) * strength, (dy / dist) * strength + strength * 0.45, (dz / dist) * strength);
+      const strength = force * 0.35 * falloff;
+      this._cannonImpulse.set((dx / dist) * strength, (dy / dist) * strength + strength * 0.4, (dz / dist) * strength);
       slot.body.wakeUp();
       slot.body.applyImpulse(this._cannonImpulse);
     }
@@ -254,19 +244,19 @@ export class PhysicsWorld {
 
     const { x, y, z } = structure.position;
     const { x: sx, y: sy, z: sz } = structure.size;
-    const count = Math.min(structure.debrisCount, 18);
+    const count = Math.min(structure.debrisCount, 14);
     for (let i = 0; i < count; i++) {
       const px = x + (Math.random() - 0.5) * sx * 0.85;
       const py = y + (Math.random() - 0.5) * sy * 0.85;
       const pz = z + (Math.random() - 0.5) * sz * 0.85;
-      const cX = Math.max(0.6, Math.min(2.8, sx * (0.2 + Math.random() * 0.2)));
-      const cY = Math.max(0.6, Math.min(2.8, sy * (0.2 + Math.random() * 0.22)));
-      const cZ = Math.max(0.6, Math.min(2.8, sz * (0.2 + Math.random() * 0.2)));
+      const cX = Math.max(0.6, Math.min(2.4, sx * (0.18 + Math.random() * 0.16)));
+      const cY = Math.max(0.6, Math.min(2.4, sy * (0.18 + Math.random() * 0.18)));
+      const cZ = Math.max(0.6, Math.min(2.4, sz * (0.18 + Math.random() * 0.16)));
       const colorHex = structure.debrisColors[i % structure.debrisColors.length];
       const ox = origin ? origin.x : x, oy = origin ? origin.y : y - 1, oz = origin ? origin.z : z;
       const dx = px - ox, dy = Math.max(0.35, py - oy), dz = pz - oz;
       const len = Math.hypot(dx, dy, dz) || 1;
-      const speed = Math.max(6, blastForce * 0.34) * (0.5 + Math.random() * 0.75);
+      const speed = Math.max(6, blastForce * 0.3) * (0.5 + Math.random() * 0.7);
       this.spawnDebris(px, py, pz, cX, cY, cZ, (dx / len) * speed, (dy / len) * speed + 4, (dz / len) * speed, colorHex);
     }
 
@@ -294,14 +284,14 @@ export class PhysicsWorld {
 
     slot.active = true;
     slot.life = 0;
-    slot.maxLife = 4.8 + Math.random() * 2.2;
+    slot.maxLife = 4.6 + Math.random() * 2.0;
     slot.scale.set(sx, sy, sz);
 
     const he = slot.body.shapes[0].halfExtents;
     he.set(sx * 0.5, sy * 0.5, sz * 0.5);
     slot.body.shapes[0].updateConvexPolyhedronRepresentation();
     slot.body.updateBoundingRadius();
-    slot.body.mass = Math.max(0.8, sx * sy * sz * 0.9);
+    slot.body.mass = Math.min(4.0, Math.max(0.8, sx * sy * sz * 0.25));
     slot.body.updateMassProperties();
     slot.body.position.set(x, y, z);
     slot.body.quaternion.setFromEuler(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);

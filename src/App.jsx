@@ -126,7 +126,20 @@ export default function App() {
       pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointerNDC, camera);
-      if (raycaster.ray.intersectPlane(groundPlane, hitPoint)) weaponSystem.fireAt(hitPoint);
+      const hits = raycaster.intersectObjects(mapManager.mapGroup.children, true);
+      const validHit = hits.find((h) => {
+        let obj = h.object;
+        while (obj) {
+          if (!obj.visible) return false;
+          obj = obj.parent;
+        }
+        return true;
+      });
+      if (validHit) {
+        weaponSystem.fireAt(validHit.point);
+      } else if (raycaster.ray.intersectPlane(groundPlane, hitPoint)) {
+        weaponSystem.fireAt(hitPoint);
+      }
     };
     renderer.domElement.addEventListener('pointerup', handleTap);
 
