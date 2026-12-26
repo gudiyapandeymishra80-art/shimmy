@@ -38,7 +38,7 @@ export class MapManager {
     this.vehicles = [];
     this.policeBars = [];
     this.bridgeZones = [];
-    this.oceanGeo = null; this._lampPoolTex = null; this._containerTexCache.clear();
+    this.oceanGeo = null;
     this.currentMapId = null;
     this._currentIsNight = false;
     this._idCounter = 0;
