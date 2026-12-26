@@ -87,3 +87,11 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Verify APK package & signing cert
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$AAPT" dump badging "$APK" | grep -E "package:|application-label:"
+          "$APKSIGNER" verify --print-certs "$APK" | grep -E "SHA-256|DN:"
