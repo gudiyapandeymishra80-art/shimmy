@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 
 export const MAP_PRESETS = [
-  { id: 'downtown', name: 'Downtown Metropolis', badge: 'NIGHT', accent: '#38bdf8', skyColor: 0x091326, fogColor: 0x0f1c33, fogDensity: 0.0028, ambientIntensity: 0.55, hemiSky: 0x3b82f6, hemiGround: 0x1e293b, hemiIntensity: 0.65, sunColor: 0xbfd9ff, sunIntensity: 1.05, isNight: true },
-  { id: 'harbor', name: 'Industrial Harbor', badge: 'DUSK', accent: '#ef4444', skyColor: 0x1e293b, fogColor: 0x2c3e55, fogDensity: 0.003, ambientIntensity: 0.6, hemiSky: 0xf97316, hemiGround: 0x1f2937, hemiIntensity: 0.6, sunColor: 0xffd199, sunIntensity: 1.25, isNight: true },
-  { id: 'coastal', name: 'Coastal Resort', badge: 'DAY', accent: '#06b6d4', skyColor: 0x38bdf8, fogColor: 0xbae6fd, fogDensity: 0.0022, ambientIntensity: 0.85, hemiSky: 0xe0f2fe, hemiGround: 0xfde68a, hemiIntensity: 0.75, sunColor: 0xffffff, sunIntensity: 1.6, isNight: false },
-  { id: 'cyberpunk', name: 'Cyberpunk Neon', badge: 'NEON', accent: '#e879f9', skyColor: 0x0a0418, fogColor: 0x190b33, fogDensity: 0.0032, ambientIntensity: 0.5, hemiSky: 0xc026d3, hemiGround: 0x0f172a, hemiIntensity: 0.7, sunColor: 0xe879f9, sunIntensity: 0.95, isNight: true },
-  { id: 'desert', name: 'Desert Military Base', badge: 'GOLDEN', accent: '#f59e0b', skyColor: 0xd99b52, fogColor: 0xe6be8a, fogDensity: 0.0024, ambientIntensity: 0.8, hemiSky: 0xffedd5, hemiGround: 0xb45309, hemiIntensity: 0.65, sunColor: 0xfff7ed, sunIntensity: 1.55, isNight: false },
-  { id: 'alpine', name: 'Alpine Dam & Plant', badge: 'TWILIGHT', accent: '#60a5fa', skyColor: 0x334155, fogColor: 0x64748b, fogDensity: 0.0026, ambientIntensity: 0.68, hemiSky: 0x93c5fd, hemiGround: 0x334155, hemiIntensity: 0.65, sunColor: 0xe0f2fe, sunIntensity: 1.35, isNight: true },
+  { id: 'downtown', name: 'Downtown Metropolis', badge: 'NIGHT', accent: '#38bdf8', skyColor: 0x091326, fogColor: 0x0f1c33, fogDensity: 0.0042, ambientIntensity: 0.55, hemiSky: 0x3b82f6, hemiGround: 0x1e293b, hemiIntensity: 0.65, sunColor: 0xbfd9ff, sunIntensity: 1.05, isNight: true },
+  { id: 'harbor', name: 'Industrial Harbor', badge: 'DUSK', accent: '#ef4444', skyColor: 0x1e293b, fogColor: 0x2c3e55, fogDensity: 0.0044, ambientIntensity: 0.6, hemiSky: 0xf97316, hemiGround: 0x1f2937, hemiIntensity: 0.6, sunColor: 0xffd199, sunIntensity: 1.25, isNight: true },
+  { id: 'coastal', name: 'Coastal Resort', badge: 'DAY', accent: '#06b6d4', skyColor: 0x38bdf8, fogColor: 0xbae6fd, fogDensity: 0.0038, ambientIntensity: 0.85, hemiSky: 0xe0f2fe, hemiGround: 0xfde68a, hemiIntensity: 0.75, sunColor: 0xffffff, sunIntensity: 1.6, isNight: false },
+  { id: 'cyberpunk', name: 'Cyberpunk Neon', badge: 'NEON', accent: '#e879f9', skyColor: 0x0a0418, fogColor: 0x190b33, fogDensity: 0.0046, ambientIntensity: 0.5, hemiSky: 0xc026d3, hemiGround: 0x0f172a, hemiIntensity: 0.7, sunColor: 0xe879f9, sunIntensity: 0.95, isNight: true },
+  { id: 'desert', name: 'Desert Military Base', badge: 'GOLDEN', accent: '#f59e0b', skyColor: 0xd99b52, fogColor: 0xe6be8a, fogDensity: 0.0038, ambientIntensity: 0.8, hemiSky: 0xffedd5, hemiGround: 0xb45309, hemiIntensity: 0.65, sunColor: 0xfff7ed, sunIntensity: 1.55, isNight: false },
+  { id: 'alpine', name: 'Alpine Dam & Plant', badge: 'TWILIGHT', accent: '#60a5fa', skyColor: 0x334155, fogColor: 0x64748b, fogDensity: 0.0042, ambientIntensity: 0.68, hemiSky: 0x93c5fd, hemiGround: 0x334155, hemiIntensity: 0.65, sunColor: 0xe0f2fe, sunIntensity: 1.35, isNight: true },
 ];
 
 export class MapManager {
@@ -132,10 +132,10 @@ export class MapManager {
     const stripeMat = this._trackMat(new THREE.MeshBasicMaterial({ color: stripeColor }));
 
     const lines = [-58, 0, 58];
-    const rH = this._trackGeo(new THREE.BoxGeometry(280, 0.08, 12));
-    const rV = this._trackGeo(new THREE.BoxGeometry(12, 0.08, 280));
-    const swH = this._trackGeo(new THREE.BoxGeometry(280, 0.05, 16));
-    const swV = this._trackGeo(new THREE.BoxGeometry(16, 0.05, 280));
+    const rH = this._trackGeo(new THREE.BoxGeometry(760, 0.08, 12));
+    const rV = this._trackGeo(new THREE.BoxGeometry(12, 0.08, 760));
+    const swH = this._trackGeo(new THREE.BoxGeometry(760, 0.05, 16));
+    const swV = this._trackGeo(new THREE.BoxGeometry(16, 0.05, 760));
     const dashH = this._trackGeo(new THREE.BoxGeometry(4.5, 0.1, 0.35));
     const dashV = this._trackGeo(new THREE.BoxGeometry(0.35, 0.1, 4.5));
 
@@ -358,21 +358,25 @@ export class MapManager {
   }
 
   _populateTraffic(airHeight = 42) {
-    const lanes = [
-      ['car', { x: -120, y: 0.1, z: 3 }, { x: 120, y: 0.1, z: 3 }, 0.08],
-      ['police', { x: 120, y: 0.1, z: -3 }, { x: -120, y: 0.1, z: -3 }, 0.095],
-      ['truck', { x: -3, y: 0.1, z: -120 }, { x: -3, y: 0.1, z: 120 }, 0.05],
-      ['car', { x: 3, y: 0.1, z: 120 }, { x: 3, y: 0.1, z: -120 }, 0.085],
-      ['car', { x: -120, y: 0.1, z: 61 }, { x: 120, y: 0.1, z: 61 }, 0.075],
-      ['police', { x: 120, y: 0.1, z: -61 }, { x: -120, y: 0.1, z: -61 }, 0.088],
-      ['truck', { x: -61, y: 0.1, z: -120 }, { x: -61, y: 0.1, z: 120 }, 0.048],
-      ['car', { x: 61, y: 0.1, z: 120 }, { x: 61, y: 0.1, z: -120 }, 0.08],
-      ['car', { x: -120, y: 0.1, z: -55 }, { x: 120, y: 0.1, z: -55 }, 0.07],
-      ['car', { x: 55, y: 0.1, z: -120 }, { x: 55, y: 0.1, z: 120 }, 0.072],
-      ['heli', { x: -90, y: airHeight, z: -30 }, { x: 90, y: airHeight, z: 30 }, 0.06],
-      ['heli', { x: 80, y: airHeight + 10, z: -60 }, { x: -80, y: airHeight + 10, z: -20 }, 0.052],
+    const kinds = ['car', 'police', 'truck', 'car'];
+    const avenues = [-58, 0, 58];
+    avenues.forEach((pos, ai) => {
+      for (let i = 0; i < 4; i++) {
+        const k = kinds[(ai + i) % kinds.length];
+        const sp = k === 'truck' ? 0.045 : (k === 'police' ? 0.085 : 0.072);
+        this._spawnVehicle(k, { x: -165, y: 0.1, z: pos + 3 }, { x: 165, y: 0.1, z: pos + 3 }, sp);
+        this.vehicles[this.vehicles.length - 1].t = i * 0.25 + 0.05;
+        this._spawnVehicle(kinds[(i + 1) % kinds.length], { x: pos - 3, y: 0.1, z: 165 }, { x: pos - 3, y: 0.1, z: -165 }, sp);
+        this.vehicles[this.vehicles.length - 1].t = i * 0.25 + 0.12;
+      }
+    });
+    const helis = [
+      [{ x: -120, y: airHeight, z: -30 }, { x: 120, y: airHeight, z: 30 }, 0.055],
+      [{ x: 110, y: airHeight + 10, z: -70 }, { x: -110, y: airHeight + 10, z: -20 }, 0.048],
+      [{ x: -95, y: airHeight + 6, z: 75 }, { x: 95, y: airHeight + 6, z: -75 }, 0.052],
+      [{ x: 80, y: airHeight + 14, z: 85 }, { x: -80, y: airHeight + 14, z: 40 }, 0.044],
     ];
-    lanes.forEach(([k, s, e, sp]) => this._spawnVehicle(k, s, e, sp));
+    helis.forEach(([s, e, sp]) => this._spawnVehicle('heli', s, e, sp));
   }
 
   loadMap(mapId) {
@@ -411,7 +415,7 @@ export class MapManager {
   }
 
   _buildDowntown(isNight) {
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(360, 360)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x162032, roughness: 0.92 })), 0, 0, 0, -Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(900, 900)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x162032, roughness: 0.92 })), 0, 0, 0, -Math.PI / 2);
     this._addRoadGrid(isNight, 0x1e293b, 0xfacc15);
 
     const podium = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.45 }));
@@ -485,7 +489,7 @@ export class MapManager {
   }
 
   _buildCyberpunk() {
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(360, 360)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0d061f, roughness: 0.82 })), 0, 0, 0, -Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(900, 900)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0d061f, roughness: 0.82 })), 0, 0, 0, -Math.PI / 2);
     this._addRoadGrid(true, 0x160d2e, 0x22d3ee);
 
     const corp = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x1e1b4b, metalness: 0.78, roughness: 0.25 }));
@@ -501,7 +505,7 @@ export class MapManager {
   }
 
   _buildDesert() {
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(360, 360)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0xd6b07c, roughness: 0.96 })), 0, 0, 0, -Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(900, 900)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0xd6b07c, roughness: 0.96 })), 0, 0, 0, -Math.PI / 2);
     this._addRoadGrid(false, 0x78716c, 0xfef08a);
 
     const concrete = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.88 }));
@@ -519,7 +523,7 @@ export class MapManager {
   }
 
   _buildAlpine(isNight) {
-    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(360, 360)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.94 })), 0, 0, 0, -Math.PI / 2);
+    this._addStatic(this._trackGeo(new THREE.PlaneGeometry(900, 900)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.94 })), 0, 0, 0, -Math.PI / 2);
     this._addStatic(this._trackGeo(new THREE.PlaneGeometry(320, 120)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.2, metalness: 0.4 })), 0, 14, -100, -Math.PI / 2);
     this._addStatic(this._trackGeo(new THREE.PlaneGeometry(320, 120)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.22 })), 0, -0.1, 100, -Math.PI / 2);
     this._addRoadGrid(isNight, 0x334155, 0xe2e8f0);

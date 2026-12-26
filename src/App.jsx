@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import {
   Crosshair, Bomb, Activity, Orbit, ArrowDownToLine, Flame, Zap, Wind,
-  Map as MapIcon, RotateCcw, Video, VideoOff, Volume2, VolumeX, Car, X,
+  Map as MapIcon, Move, RotateCcw, Video, VideoOff, Volume2, VolumeX, Car, X,
 } from 'lucide-react';
 import { PhysicsWorld } from './engine/PhysicsWorld.js';
 import { MapManager, MAP_PRESETS } from './engine/MapManager.js';
@@ -23,6 +23,7 @@ export default function App() {
   const [activeMap, setActiveMap] = useState('downtown');
   const [activeWeapon, setActiveWeapon] = useState('nuke');
   const [followCam, setFollowCam] = useState(false);
+  const [panMode, setPanMode] = useState(false);
   const [muted, setMuted] = useState(false);
   const [mapModalOpen, setMapModalOpen] = useState(false);
   const [flashActive, setFlashActive] = useState(false);
@@ -48,7 +49,7 @@ export default function App() {
     const initial = getSize();
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(50, initial.w / initial.h, 0.5, 650);
+    const camera = new THREE.PerspectiveCamera(50, initial.w / initial.h, 0.5, 950);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(initial.w, initial.h);
@@ -224,6 +225,7 @@ export default function App() {
 
         <div className="hud-actions">
           <button type="button" className="glass-btn" onClick={() => setMapModalOpen(true)} aria-label="Select Map"><MapIcon size={18} /></button>
+          <button type="button" className={`glass-btn ${panMode ? 'is-active' : ''}`} onClick={() => { const n = !panMode; setPanMode(n); engineRef.current?.cameraCtrl.setPanMode(n); }} aria-label="Toggle Pan Camera"><Move size={18} /></button>
           <button type="button" className={`glass-btn ${followCam ? 'is-active' : ''}`} onClick={() => { const n = !followCam; setFollowCam(n); engineRef.current?.cameraCtrl.setFollowEnabled(n); }} aria-label="Toggle Follow Camera">{followCam ? <Video size={18} /> : <VideoOff size={18} />}</button>
           <button type="button" className="glass-btn" onClick={() => handleLoadMap(activeMap)} aria-label="Reset Map"><RotateCcw size={18} /></button>
           <button type="button" className="glass-btn" onClick={() => { const n = !muted; setMuted(n); engineRef.current?.soundSynth.setMuted(n); }} aria-label="Toggle Audio">{muted ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>

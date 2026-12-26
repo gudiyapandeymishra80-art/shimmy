@@ -1,23 +1,21 @@
 import * as THREE from 'three';
 
 export class CameraController {
-  /**
-   * @param {THREE.PerspectiveCamera} camera
-   * @param {HTMLElement} domElement
-   */
   constructor(camera, domElement) {
     this.camera = camera;
     this.domElement = domElement;
 
     this.target = new THREE.Vector3(0, 6, 0);
     this.desiredTarget = new THREE.Vector3(0, 6, 0);
-    this.radius = 88;
-    this.minRadius = 32;
-    this.maxRadius = 155;
+    this.radius = 105;
+    this.minRadius = 26;
+    this.maxRadius = 210;
     this.theta = Math.PI * 0.25;
     this.phi = 0.88;
-    this.minPhi = 0.28;
-    this.maxPhi = 1.38;
+    this.minPhi = 0.26;
+    this.maxPhi = 1.4;
+    this.panLimit = 140;
+    this.panMode = false;
 
     this.trauma = 0;
     this.shakeOffset = new THREE.Vector3();
@@ -29,9 +27,12 @@ export class CameraController {
     this._followOffset = new THREE.Vector3(24, 18, 28);
     this._desiredCamPos = new THREE.Vector3();
     this._lookAtVec = new THREE.Vector3();
+    this._right = new THREE.Vector3();
+    this._forward = new THREE.Vector3();
 
     this.pointers = new Map();
     this.prevPinchDist = null;
+    this.prevMid = null;
     this.didDrag = false;
     this.downX = 0;
     this.downY = 0;
@@ -50,6 +51,16 @@ export class CameraController {
     this.update(0.016);
   }
 
+  _panByPixels(dx, dy) {
+    const scale = this.radius * 0.0022;
+    this._forward.set(-Math.sin(this.theta), 0, -Math.cos(this.theta));
+    this._right.set(Math.cos(this.theta), 0, -Math.sin(this.theta));
+    this.desiredTarget.addScaledVector(this._right, -dx * scale);
+    this.desiredTarget.addScaledVector(this._forward, dy * scale);
+    this.desiredTarget.x = Math.max(-this.panLimit, Math.min(this.panLimit, this.desiredTarget.x));
+    this.desiredTarget.z = Math.max(-this.panLimit, Math.min(this.panLimit, this.desiredTarget.z));
+  }
+
   _handlePointerDown(e) {
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (this.pointers.size === 1) {
@@ -59,38 +70,41 @@ export class CameraController {
     } else if (this.pointers.size === 2) {
       this.didDrag = true;
       this.prevPinchDist = this._getPinchDistance();
+      this.prevMid = this._getMidpoint();
     }
   }
 
   _handlePointerMove(e) {
     const prev = this.pointers.get(e.pointerId);
     if (!prev) return;
-
     const dx = e.clientX - prev.x;
     const dy = e.clientY - prev.y;
     prev.x = e.clientX;
     prev.y = e.clientY;
 
     if (this.pointers.size === 1) {
-      const totalMove = Math.hypot(e.clientX - this.downX, e.clientY - this.downY);
-      if (totalMove > 10) {
-        this.didDrag = true;
-      }
+      if (Math.hypot(e.clientX - this.downX, e.clientY - this.downY) > 10) this.didDrag = true;
       if (this.didDrag) {
-        this.theta -= dx * 0.0065;
-        this.phi = Math.max(this.minPhi, Math.min(this.maxPhi, this.phi - dy * 0.0055));
+        if (this.panMode) {
+          this._panByPixels(dx, dy);
+        } else {
+          this.theta -= dx * 0.0065;
+          this.phi = Math.max(this.minPhi, Math.min(this.maxPhi, this.phi - dy * 0.0055));
+        }
       }
     } else if (this.pointers.size === 2) {
       this.didDrag = true;
       const dist = this._getPinchDistance();
       if (this.prevPinchDist !== null) {
-        const delta = this.prevPinchDist - dist;
-        this.radius = Math.max(
-          this.minRadius,
-          Math.min(this.maxRadius, this.radius + delta * 0.22)
-        );
+        this.radius = Math.max(this.minRadius, Math.min(this.maxRadius, this.radius + (this.prevPinchDist - dist) * 0.25));
       }
       this.prevPinchDist = dist;
+
+      const mid = this._getMidpoint();
+      if (this.prevMid) {
+        this._panByPixels(mid.x - this.prevMid.x, mid.y - this.prevMid.y);
+      }
+      this.prevMid = mid;
     }
   }
 
@@ -98,15 +112,13 @@ export class CameraController {
     this.pointers.delete(e.pointerId);
     if (this.pointers.size < 2) {
       this.prevPinchDist = null;
+      this.prevMid = null;
     }
   }
 
   _handleWheel(e) {
     e.preventDefault();
-    this.radius = Math.max(
-      this.minRadius,
-      Math.min(this.maxRadius, this.radius + e.deltaY * 0.06)
-    );
+    this.radius = Math.max(this.minRadius, Math.min(this.maxRadius, this.radius + e.deltaY * 0.08));
   }
 
   _getPinchDistance() {
@@ -115,42 +127,33 @@ export class CameraController {
     return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
   }
 
-  wasDragGesture() {
-    return this.didDrag;
+  _getMidpoint() {
+    const pts = Array.from(this.pointers.values());
+    if (pts.length < 2) return null;
+    return { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
   }
 
-  addTrauma(amount) {
-    this.trauma = Math.min(1.0, this.trauma + amount);
-  }
-
-  triggerSlowMo(duration = 1.15, scale = 0.34) {
+  setPanMode(enabled) { this.panMode = Boolean(enabled); }
+  wasDragGesture() { return this.didDrag; }
+  addTrauma(amount) { this.trauma = Math.min(1.0, this.trauma + amount); }
+  triggerSlowMo(duration = 1.0, scale = 0.36) {
     this.slowMoTimer = Math.max(this.slowMoTimer, duration);
     this.timeScale = Math.min(this.timeScale, scale);
   }
-
-  setFollowEnabled(enabled) {
-    this.followEnabled = Boolean(enabled);
-  }
-
-  setFollowTarget(vec3OrNull) {
-    this.followTarget = vec3OrNull;
-  }
-
+  setFollowEnabled(enabled) { this.followEnabled = Boolean(enabled); }
+  setFollowTarget(vec3OrNull) { this.followTarget = vec3OrNull; }
   resetView() {
     this.desiredTarget.set(0, 6, 0);
-    this.radius = 88;
+    this.radius = 105;
     this.theta = Math.PI * 0.25;
     this.phi = 0.88;
   }
 
   update(rawDelta) {
     const dt = Math.min(rawDelta, 0.05);
-
     if (this.slowMoTimer > 0) {
       this.slowMoTimer -= dt;
-      if (this.slowMoTimer <= 0) {
-        this.slowMoTimer = 0;
-      }
+      if (this.slowMoTimer <= 0) this.slowMoTimer = 0;
     } else {
       this.timeScale += (1.0 - this.timeScale) * Math.min(1, dt * 4.5);
     }
@@ -161,23 +164,19 @@ export class CameraController {
       this._lookAtVec.copy(this.followTarget);
       this.target.lerp(this._lookAtVec, Math.min(1, dt * 8.0));
     } else {
-      this.target.lerp(this.desiredTarget, Math.min(1, dt * 5.0));
+      this.target.lerp(this.desiredTarget, Math.min(1, dt * 8.5));
       const sinPhi = Math.sin(this.phi);
       this._desiredCamPos.set(
         this.target.x + this.radius * sinPhi * Math.sin(this.theta),
         this.target.y + this.radius * Math.cos(this.phi),
         this.target.z + this.radius * sinPhi * Math.cos(this.theta)
       );
-      this.camera.position.lerp(this._desiredCamPos, Math.min(1, dt * 8.5));
+      this.camera.position.lerp(this._desiredCamPos, Math.min(1, dt * 9.0));
     }
 
     if (this.trauma > 0) {
       const shake = this.trauma * this.trauma * 2.8;
-      this.shakeOffset.set(
-        (Math.random() - 0.5) * shake,
-        (Math.random() - 0.5) * shake,
-        (Math.random() - 0.5) * shake
-      );
+      this.shakeOffset.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
       this.camera.position.add(this.shakeOffset);
       this.trauma = Math.max(0, this.trauma - dt * 1.45);
     }
