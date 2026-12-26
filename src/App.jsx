@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import {
+  Pause,
+  Play,
+  Sun,
   Footprints,
   Crosshair, Bomb, Activity, Orbit, ArrowDownToLine, Flame, Zap, Wind, Sparkles, Snowflake, MoveRight, Waves,
   Map as MapIcon, Move, RotateCcw, Video, VideoOff, Volume2, VolumeX, Car, X,
@@ -10,6 +13,7 @@ import { MapManager, MAP_PRESETS } from './engine/MapManager.js';
 import { WeaponSystem, WEAPONS } from './engine/WeaponSystem.js';
 import { CameraController } from './engine/CameraController.js';
 import { FirstPersonController } from './engine/FirstPersonController.js';
+import { AtmosphereController } from './engine/AtmosphereController.js';
 import { SoundSynth } from './engine/SoundSynth.js';
 
 const WEAPON_ICONS = {
@@ -27,6 +31,12 @@ export default function App() {
   const [followCam, setFollowCam] = useState(false);
   const [panMode, setPanMode] = useState(false);
   const [fpsMode, setFpsMode] = useState(false);
+  const [atmoOpen, setAtmoOpen] = useState(false);
+  const [timeOfDay, setTimeOfDay] = useState(16.5);
+  const [hazeLevel, setHazeLevel] = useState(0.55);
+  const [godrayLevel, setGodrayLevel] = useState(0.72);
+  const [contrastLevel, setContrastLevel] = useState(1.22);
+  const [autoCycle, setAutoCycle] = useState(false);
   const [sprintOn, setSprintOn] = useState(false);
   const fpsModeRef = useRef(false);
   const joyKnobRef = useRef(null);
@@ -80,6 +90,7 @@ export default function App() {
     const soundSynth = new SoundSynth();
     const cameraCtrl = new CameraController(camera, renderer.domElement);
     const fpsCtrl = new FirstPersonController(camera);
+    const atmosphere = new AtmosphereController(scene, renderer, { initialHour: 16.5, haze: 0.55, godrays: 0.72, contrast: 1.22 });
     cameraCtrl.radius = initial.w > initial.h ? 105 : 132;
 
     const handleVehicleBoom = () => {
@@ -170,7 +181,8 @@ export default function App() {
     window.addEventListener('orientationchange', onOrientation);
 
     engineRef.current = { mapManager, physicsWorld, weaponSystem, cameraCtrl,
-      fpsCtrl, soundSynth, applyLighting };
+      fpsCtrl,
+      atmosphere, soundSynth, applyLighting };
 
     let animId = 0, last = performance.now(), hudTick = 0;
     const animate = (now) => {
@@ -185,6 +197,7 @@ export default function App() {
         timeScale = cameraCtrl.update(rawDt);
       }
       const scaledDt = rawDt * timeScale;
+      atmosphere.update(rawDt);
       weaponSystem.update(scaledDt);
       mapManager.update(scaledDt, handleVehicleBoom);
       physicsWorld.step(scaledDt);
@@ -208,6 +221,7 @@ export default function App() {
       window.removeEventListener('orientationchange', onOrientation);
       renderer.domElement.removeEventListener('pointerup', handleTap);
       fpsCtrl.dispose();
+      atmosphere.dispose();
       cameraCtrl.dispose(); weaponSystem.dispose(); mapManager.dispose(); physicsWorld.dispose(); soundSynth.dispose(); renderer.dispose();
       if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
       engineRef.current = null;
@@ -354,6 +368,7 @@ export default function App() {
           <button type="button" className="glass-btn" onClick={() => setMapModalOpen(true)} aria-label="Select Map"><MapIcon size={18} /></button>
           <button type="button" className={`glass-btn ${panMode ? 'is-active' : ''}`} onClick={() => { const n = !panMode; setPanMode(n); engineRef.current?.cameraCtrl.setPanMode(n); }} aria-label="Toggle Pan Camera"><Move size={18} /></button>
           <button type="button" className={`glass-btn ${fpsMode ? 'is-active' : ''}`} onClick={toggleFpsMode} aria-label="Toggle Street Mode"><Footprints size={18} /></button>
+          <button type="button" className={`glass-btn ${atmoOpen ? 'is-active' : ''}`} onClick={() => setAtmoOpen((v) => !v)} aria-label="Atmosphere & Time"><Sun size={18} /></button>
           <button type="button" className={`glass-btn ${followCam ? 'is-active' : ''}`} onClick={() => { const n = !followCam; setFollowCam(n); engineRef.current?.cameraCtrl.setFollowEnabled(n); }} aria-label="Toggle Follow Camera">{followCam ? <Video size={18} /> : <VideoOff size={18} />}</button>
           <button type="button" className="glass-btn" onClick={() => handleLoadMap(activeMap)} aria-label="Reset Map"><RotateCcw size={18} /></button>
           <button type="button" className="glass-btn" onClick={() => { const n = !muted; setMuted(n); engineRef.current?.soundSynth.setMuted(n); }} aria-label="Toggle Audio">{muted ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>
@@ -463,6 +478,96 @@ export default function App() {
             </button>
           </div>
         </>
+      )}
+{atmoOpen && (
+        <div className="atmo-panel" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
+          <div className="atmo-head">
+            <span>SKY &amp; TIME · {String(Math.floor(timeOfDay)).padStart(2, '0')}:{String(Math.round((timeOfDay % 1) * 60) % 60).padStart(2, '0')}</span>
+            <button
+              type="button"
+              className={`atmo-chip ${autoCycle ? 'is-active' : ''}`}
+              onClick={() => {
+                const n = !autoCycle;
+                setAutoCycle(n);
+                engineRef.current?.atmosphere?.setAutoCycle(n);
+              }}
+            >
+              {autoCycle ? <Pause size={12} /> : <Play size={12} />} Auto
+            </button>
+          </div>
+          <input
+            type="range"
+            min="0"
+            max="24"
+            step="0.25"
+            value={timeOfDay}
+            onChange={(e) => {
+              const v = parseFloat(e.target.value);
+              setTimeOfDay(v);
+              engineRef.current?.atmosphere?.setTimeOfDay(v);
+            }}
+          />
+          <div className="atmo-presets">
+            {[['Dawn', 6.5], ['Day', 12], ['Golden', 17.5], ['Night', 22.5]].map(([label, h]) => (
+              <button
+                key={label}
+                type="button"
+                className="atmo-chip"
+                onClick={() => {
+                  setTimeOfDay(h);
+                  engineRef.current?.atmosphere?.setTimeOfDay(h);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <label className="atmo-slider">
+            <span>Godrays {Math.round(godrayLevel * 100)}%</span>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={godrayLevel}
+              onChange={(e) => {
+                const v = parseFloat(e.target.value);
+                setGodrayLevel(v);
+                engineRef.current?.atmosphere?.setGodrays(v);
+              }}
+            />
+          </label>
+          <label className="atmo-slider">
+            <span>Haze {Math.round(hazeLevel * 100)}%</span>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={hazeLevel}
+              onChange={(e) => {
+                const v = parseFloat(e.target.value);
+                setHazeLevel(v);
+                engineRef.current?.atmosphere?.setHaze(v);
+              }}
+            />
+          </label>
+          <label className="atmo-slider">
+            <span>Contrast {contrastLevel.toFixed(2)}×</span>
+            <input
+              type="range"
+              min="0.8"
+              max="1.6"
+              step="0.04"
+              value={contrastLevel}
+              onChange={(e) => {
+                const v = parseFloat(e.target.value);
+                setContrastLevel(v);
+                engineRef.current?.atmosphere?.setContrast(v);
+              }}
+            />
+          </label>
+        </div>
       )}
     </div>
   );
