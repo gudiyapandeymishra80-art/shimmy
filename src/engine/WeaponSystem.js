@@ -96,7 +96,7 @@ export class WeaponSystem {
       const ox = x + (i - 3.5) * 7.5 + (Math.random() - 0.5) * 3;
       const oz = z + (Math.random() - 0.5) * 8;
       this.napalmFires.push({ x: ox, z: oz, age: 0, duration: 4.0 });
-      this.physicsWorld.applyExplosion({ x: ox, y: 1, z: oz }, 11, 45, 58, false);
+      this.physicsWorld.applyExplosion({ x: ox, y: 1, z: oz }, 11, 45, 58, false, 'melt');
       this.mapManager.damageVehiclesInRadius({ x: ox, y: 1, z: oz }, 12, 55, this.onVehicleDestroyed); this.npcSystem?.reactToBlast({ x: ox, y: 1, z: oz }, 12, Math.min(48, (55) * 0.45));
     }
     if (this.onShake) this.onShake(0.5);
@@ -126,7 +126,7 @@ export class WeaponSystem {
       this.lightningArcs.push({ line, geo, mat, age: 0, duration: 0.45 });
 
       const falloff = this.physicsWorld.getDistanceFalloff(d, 52, 1.5);
-      this.physicsWorld.damageStructure(s, 180 * falloff, target, 55 * falloff);
+      this.physicsWorld.damageStructure(s, 180 * falloff, target, 55 * falloff, 'electric');
       this.mapManager.damageVehiclesInRadius(target, 14, 70 * falloff, this.onVehicleDestroyed); this.npcSystem?.reactToBlast(target, 14, Math.min(48, (70 * falloff) * 0.45));
       this.soundSynth.playTeslaArc();
       prev = target;
@@ -153,7 +153,7 @@ export class WeaponSystem {
       const d = Math.hypot(s.position.x - x, s.position.z - z);
       if (d <= r) {
         const f = this.physicsWorld.getDistanceFalloff(d, r, 1.6);
-        this.physicsWorld.damageStructure(s, 130 * f, { x, y: 2, z }, 38 * f);
+        this.physicsWorld.damageStructure(s, 130 * f, { x, y: 2, z }, 38 * f, 'cryo');
       }
     }
     this.soundSynth.playTeslaArc();
@@ -170,7 +170,7 @@ export class WeaponSystem {
       if (Math.abs(s.position.z - z) <= 10) {
         const d = Math.abs(s.position.x - x);
         const f = this.physicsWorld.getDistanceFalloff(d, 140, 1.1);
-        this.physicsWorld.damageStructure(s, 260 * f, { x, y: 8, z }, 120 * f);
+        this.physicsWorld.damageStructure(s, 260 * f, { x, y: 8, z }, 120 * f, 'kinetic');
       }
     }
     this.mapManager.damageVehiclesInRadius({ x, y: 2, z }, 20, 140, this.onVehicleDestroyed); this.npcSystem?.reactToBlast({ x, y: 2, z }, 20, Math.min(48, (140) * 0.45));
@@ -244,7 +244,7 @@ export class WeaponSystem {
         const dist = Math.hypot(s.position.x - this.laserOrigin.x, s.position.z - this.laserOrigin.z);
         if (dist <= 12) {
           const f = this.physicsWorld.getDistanceFalloff(dist, 12, 1.6);
-          this.physicsWorld.damageStructure(s, 230 * f * dt, this.laserOrigin, 55 * f);
+          this.physicsWorld.damageStructure(s, 230 * f * dt, this.laserOrigin, 55 * f, 'melt');
         }
       }
       this.mapManager.damageVehiclesInRadius(this.laserOrigin, 10, 65, this.onVehicleDestroyed); this.npcSystem?.reactToBlast(this.laserOrigin, 10, Math.min(48, (65) * 0.45));
@@ -294,7 +294,7 @@ export class WeaponSystem {
       if (r.mesh.position.y <= 2) {
         this.effectsGroup.remove(r.mesh); this.rods.splice(i, 1);
         const o = { x: r.x, y: 1.5, z: r.z };
-        this.physicsWorld.applyExplosion(o, 38, 225, 340, false);
+        this.physicsWorld.applyExplosion(o, 38, 225, 340, false, 'kinetic');
         this.mapManager.damageVehiclesInRadius(o, 42, 220, this.onVehicleDestroyed); this.npcSystem?.reactToBlast(o, 42, Math.min(48, (220) * 0.45));
         this._spawnShockwave(r.x, r.z, 46, 0xf8fafc);
         this.soundSynth.playSonicBoom(); if (this.onFlash) this.onFlash(); if (this.onShake) this.onShake(1.0);
@@ -309,7 +309,7 @@ export class WeaponSystem {
         const dist = Math.hypot(s.position.x - f.x, s.position.z - f.z);
         if (dist <= 13) {
           const ff = this.physicsWorld.getDistanceFalloff(dist, 13, 1.7);
-          this.physicsWorld.damageStructure(s, 55 * ff * dt, { x: f.x, y: 1, z: f.z }, 32 * ff);
+          this.physicsWorld.damageStructure(s, 55 * ff * dt, { x: f.x, y: 1, z: f.z }, 32 * ff, 'melt');
         }
       }
       if (f.age >= f.duration) this.napalmFires.splice(i, 1);
@@ -364,7 +364,7 @@ export class WeaponSystem {
         if (Math.abs(dist - q.radius) <= 6.0 && s.position.y < 16) {
           q.hitIds.add(s.id);
           const falloff = this.physicsWorld.getDistanceFalloff(dist, q.maxRadius, 1.85);
-          this.physicsWorld.damageStructure(s, 175 * falloff, q.origin, 65 * falloff);
+          this.physicsWorld.damageStructure(s, 175 * falloff, q.origin, 65 * falloff, 'seismic');
         }
       }
       this.mapManager.damageVehiclesInRadius(q.origin, q.radius, 60, this.onVehicleDestroyed); this.npcSystem?.reactToBlast(q.origin, q.radius, Math.min(48, (60) * 0.45));

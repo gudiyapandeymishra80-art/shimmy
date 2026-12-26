@@ -58,7 +58,9 @@ export class PhysicsWorld {
     this._cannonImpulse = new CANNON.Vec3();
 
     this._initDebrisPool();
+    this.meltingStructures = new Set();
     this._initParticlePool();
+    this._initCraterPool();
   }
 
   getDistanceFalloff(distance, radius, exponent = 1.8) {
@@ -117,6 +119,52 @@ export class PhysicsWorld {
     this.scene.add(this.particleMesh);
   }
 
+
+  _initCraterPool() {
+    this.maxCraters = 64;
+    this.craterCursor = 0;
+    this.craterGeometry = new THREE.CircleGeometry(1, 18);
+    this.craterGeometry.rotateX(-Math.PI / 2);
+    this.craterMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    });
+    this.craterMesh = new THREE.InstancedMesh(this.craterGeometry, this.craterMaterial, this.maxCraters);
+    this.craterMesh.frustumCulled = false;
+    for (let i = 0; i < this.maxCraters; i++) {
+      this.craterMesh.setMatrixAt(i, HIDDEN_MATRIX);
+      this.craterMesh.setColorAt(i, this._tmpColor.setHex(0x18181b));
+    }
+    this.craterMesh.instanceMatrix.needsUpdate = true;
+    if (this.craterMesh.instanceColor) this.craterMesh.instanceColor.needsUpdate = true;
+    this.scene.add(this.craterMesh);
+  }
+
+  spawnCrater(x, z, radius = 6, colorHex = 0x18181b) {
+    const idx = this.craterCursor;
+    this.craterCursor = (this.craterCursor + 1) % this.maxCraters;
+    this._tmpVec3.set(x, 0.19, z);
+    this._tmpQuat.identity();
+    this._tmpScale.set(radius, 1, radius);
+    this._tmpMat4.compose(this._tmpVec3, this._tmpQuat, this._tmpScale);
+    this.craterMesh.setMatrixAt(idx, this._tmpMat4);
+    this.craterMesh.setColorAt(idx, this._tmpColor.setHex(colorHex));
+    this.craterMesh.instanceMatrix.needsUpdate = true;
+    if (this.craterMesh.instanceColor) this.craterMesh.instanceColor.needsUpdate = true;
+  }
+
+  _distanceToBox(px, py, pz, structure) {
+    const hx = structure.size.x * 0.5;
+    const hy = structure.size.y * 0.5;
+    const hz = structure.size.z * 0.5;
+    const dx = Math.max(0, Math.abs(px - structure.position.x) - hx);
+    const dy = Math.max(0, Math.abs(py - structure.position.y) - hy);
+    const dz = Math.max(0, Math.abs(pz - structure.position.z) - hz);
+    return Math.hypot(dx, dy, dz);
+  }
+
   registerStructure(config) {
     const {
       id, mesh, type = 'building', size, position, hp = 100, impulseThreshold = 55,
@@ -145,7 +193,7 @@ export class PhysicsWorld {
       hp, maxHp: hp, impulseThreshold, explosive,
       explosionRadius, explosionForce, explosionDamage,
       debrisColors, debrisCount, supportedBy, points,
-      destroyed: false, collapseQueued: false, damagedVisual: false,
+      destroyed: false, collapseQueued: false, damagedVisual: false, meltFactor: 0, frozen: false, electrified: 0, lastDamageType: "blast",
     };
 
     // Only allow physical bounce from debris blocks; never let stray debris wipe out entire buildings.
@@ -171,39 +219,97 @@ export class PhysicsWorld {
     return structure;
   }
 
-  damageStructure(structure, damage, origin, force = 40) {
+  damageStructure(structure, damage, origin, force = 40, damageType = 'blast') {
     if (!structure || structure.destroyed || damage <= 0) return false;
-    structure.hp -= damage;
+
+    // Brittle bonus when hitting frozen structures
+    let finalDamage = damage;
+    if (structure.frozen && damageType !== 'cryo') {
+      finalDamage *= 1.45;
+    }
+
+    structure.lastDamageType = damageType;
+    structure.hp -= finalDamage;
+
+    const mesh = structure.mesh;
+    const applyTint = (tintHex, emissiveHex, emInt, roughness = null) => {
+      const target = mesh.isMesh ? mesh : (mesh.children && mesh.children[0]);
+      if (!target || !target.isMesh || !target.material || Array.isArray(target.material)) return;
+      if (!target.userData._clonedForDmg) {
+        const cloned = target.material.clone();
+        target.material = cloned;
+        target.userData._clonedForDmg = true;
+        this.clonedDamageMaterials.push(cloned);
+      }
+      const mat = target.material;
+      if (mat.color && tintHex !== null) mat.color.lerp(this._tmpColor.setHex(tintHex), 0.35);
+      if (mat.emissive && emissiveHex !== null) {
+        mat.emissive.setHex(emissiveHex);
+        mat.emissiveIntensity = Math.max(mat.emissiveIntensity || 0, emInt);
+      }
+      if (roughness !== null && mat.roughness !== undefined) mat.roughness = roughness;
+    };
+
+    if (damageType === 'melt') {
+      structure.meltFactor = Math.min(1, structure.meltFactor + Math.min(0.28, finalDamage / Math.max(30, structure.maxHp)));
+      structure.debrisColors = [0xff4500, 0xf97316, 0x27272a];
+      applyTint(0x3b1d14, 0xff4500, 0.9 + structure.meltFactor * 1.4, 0.32);
+      this.meltingStructures.add(structure);
+      this.spawnParticles(structure.position.x, structure.position.y, structure.position.z, 2, {
+        color: 0xff5a1f, altColor: 0xfef08a, speed: 5, size: 0.95, maxLife: 0.65, gravity: 5,
+      });
+    } else if (damageType === 'cryo') {
+      structure.frozen = true;
+      structure.debrisColors = [0x67e8f9, 0xe0f2fe, 0x38bdf8];
+      applyTint(0x99f6e4, 0x06b6d4, 0.45, 0.14);
+      this.spawnParticles(structure.position.x, structure.position.y, structure.position.z, 3, {
+        color: 0xa5f3fc, altColor: 0xffffff, speed: 6, size: 0.85, maxLife: 0.55, gravity: -3,
+      });
+    } else if (damageType === 'electric') {
+      structure.electrified = 0.6;
+      applyTint(0x1e293b, 0x38bdf8, 1.4, 0.4);
+      this.spawnParticles(structure.position.x, structure.position.y, structure.position.z, 2, {
+        color: 0x60a5fa, altColor: 0xe0f2fe, speed: 9, size: 0.65, maxLife: 0.35, gravity: -2,
+      });
+    } else if (damageType === 'seismic') {
+      if (origin) {
+        mesh.position.x += (Math.random() - 0.5) * 0.25;
+        mesh.position.z += (Math.random() - 0.5) * 0.25;
+      }
+      applyTint(0x475569, null, 0);
+    }
 
     if (structure.hp <= 0) {
+      if (structure.type === 'road') {
+        this.spawnCrater(structure.position.x, structure.position.z, Math.max(structure.size.x, structure.size.z) * 0.42, damageType === 'melt' ? 0x7c2d12 : 0x111827);
+      }
       this.collapseStructure(structure, origin, force);
       return true;
     }
 
-    if (!structure.damagedVisual && structure.hp <= structure.maxHp * 0.58) {
+    if (!structure.damagedVisual && structure.hp <= structure.maxHp * 0.6) {
       structure.damagedVisual = true;
-      const mesh = structure.mesh;
-      if (mesh.isMesh && mesh.material && !Array.isArray(mesh.material)) {
-        const cloned = mesh.material.clone();
-        if (cloned.color) cloned.color.multiplyScalar(0.56);
-        if (cloned.emissiveIntensity !== undefined) cloned.emissiveIntensity *= 0.35;
-        mesh.material = cloned;
-        this.clonedDamageMaterials.push(cloned);
+      if (damageType === 'blast' || damageType === 'kinetic') {
+        applyTint(0x334155, null, 0);
       }
-      mesh.rotation.z += (Math.random() - 0.5) * 0.06;
-      mesh.rotation.x += (Math.random() - 0.5) * 0.05;
-      this.spawnParticles(structure.position.x, structure.position.y, structure.position.z, 5, {
-        color: 0x475569, altColor: 0x94a3b8, speed: 6, size: 1.1, maxLife: 0.7, gravity: 2,
+      if (structure.type !== 'road') {
+        const dirX = origin ? Math.sign(structure.position.x - origin.x) : 1;
+        mesh.rotation.z += dirX * -0.055;
+        mesh.rotation.x += (Math.random() - 0.5) * 0.045;
+      }
+      this.spawnParticles(structure.position.x, structure.position.y, structure.position.z, 4, {
+        color: 0x475569, altColor: 0x94a3b8, speed: 6, size: 1.0, maxLife: 0.65, gravity: 2,
       });
     }
     return false;
   }
 
-  applyExplosion(origin, radius = 20, force = 95, damage = 135, isChain = false) {
+  applyExplosion(origin, radius = 20, force = 95, damage = 135, isChain = false, damageType = 'blast') {
     const ox = origin.x, oy = origin.y, oz = origin.z;
     this.spawnParticles(ox, oy, oz, isChain ? 26 : 20, { color: 0xff6b1a, altColor: 0xffd166, speed: isChain ? 26 : 20, size: isChain ? 2.4 : 1.8, maxLife: 0.75, gravity: 2.5 });
     this.spawnParticles(ox, oy + 1.2, oz, 12, { color: 0x334155, altColor: 0x1e293b, speed: 10, size: 2.8, maxLife: 1.3, gravity: 3.5 });
-    if (this.onExplosion) this.onExplosion({ origin: { x: ox, y: oy, z: oz }, radius, force, isChain });
+    if (oy < 12) this.spawnCrater(ox, oz, Math.min(20, radius * 0.36), damageType === 'melt' ? 0x7c2d12 : damageType === 'cryo' ? 0x0891b2 : 0x111827);
+    if (this.onExplosion) this.onExplosion({ origin: { x: ox, y: oy, z: oz }, radius, force, isChain, damageType });
 
     const rSq = radius * radius;
     for (const structure of this.structures.values()) {
@@ -211,10 +317,11 @@ export class PhysicsWorld {
       const dx = structure.position.x - ox, dy = structure.position.y - oy, dz = structure.position.z - oz;
       const distSq = dx * dx + dy * dy + dz * dz;
       if (distSq > rSq) continue;
-      const dist = Math.sqrt(distSq);
+      const dist = this._distanceToBox(ox, oy, oz, structure);
+      if (dist > radius) continue;
       const falloff = this.getDistanceFalloff(dist, radius, 1.8);
       if (falloff <= 0.01) continue;
-      this.damageStructure(structure, damage * falloff, origin, force * falloff);
+      this.damageStructure(structure, damage * falloff, origin, force * falloff, damageType);
     }
 
     for (let i = 0; i < this.debrisPool.length; i++) {
@@ -341,6 +448,19 @@ export class PhysicsWorld {
 
     this.world.step(FIXED_TIME_STEP, dt, MAX_SUB_STEPS);
 
+    for (const st of this.meltingStructures) {
+      if (st.destroyed) { this.meltingStructures.delete(st); continue; }
+      const targetScaleY = Math.max(0.32, 1 - st.meltFactor * 0.58);
+      st.mesh.scale.y += (targetScaleY - st.mesh.scale.y) * Math.min(1, dt * 3.5);
+      const baseBottom = st.position.y - st.size.y * 0.5;
+      st.mesh.position.y = baseBottom + st.size.y * st.mesh.scale.y * 0.5;
+      if (Math.random() < 0.08) {
+        this.spawnParticles(st.position.x, st.mesh.position.y + st.size.y * st.mesh.scale.y * 0.45, st.position.z, 1, {
+          color: 0xff5a1f, altColor: 0xfde047, speed: 3.5, size: 0.75, maxLife: 0.55, gravity: 4,
+        });
+      }
+    }
+
     let dDirty = false;
     for (let i = 0; i < this.debrisPool.length; i++) {
       const slot = this.debrisPool[i];
@@ -390,6 +510,8 @@ export class PhysicsWorld {
     this.childrenBySupport.clear();
     for (let i = 0; i < this.clonedDamageMaterials.length; i++) this.clonedDamageMaterials[i].dispose();
     this.clonedDamageMaterials.length = 0;
+    this.meltingStructures.clear();
+    if (this.craterMesh) { for (let i = 0; i < this.maxCraters; i++) this.craterMesh.setMatrixAt(i, HIDDEN_MATRIX); this.craterMesh.instanceMatrix.needsUpdate = true; }
     for (let i = 0; i < this.debrisPool.length; i++) {
       const slot = this.debrisPool[i];
       if (slot.active) { slot.active = false; this.world.removeBody(slot.body); }
@@ -415,5 +537,6 @@ export class PhysicsWorld {
     this.scene.remove(this.particleMesh);
     this.particleGeometry.dispose();
     this.particleMaterialThree.dispose();
+    if (this.craterMesh) { this.scene.remove(this.craterMesh); this.craterGeometry.dispose(); this.craterMaterial.dispose(); }
   }
 }

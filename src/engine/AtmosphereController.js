@@ -315,7 +315,7 @@ export class AtmosphereController {
 
     this.rimLight.position.set(-activePos.x * 0.7, 90, -activePos.z * 0.5 + 140);
     this.rimLight.color.copy(this._rimCol);
-    this.rimLight.intensity = isDay ? 0.55 : 0.75;
+    this.rimLight.intensity = isDay ? 0.78 : 0.92;
 
     this.hemiLight.color.copy(this._hemiSkyCol);
     this.hemiLight.groundColor.copy(this._hemiGndCol);

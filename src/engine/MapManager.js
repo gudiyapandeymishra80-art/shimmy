@@ -148,7 +148,27 @@ export class MapManager {
     const group = new THREE.Group();
     const mainMesh = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(cfg.w, cfg.h, cfg.d)), cfg.material);
     mainMesh.castShadow = true; mainMesh.receiveShadow = true; group.add(mainMesh);
-    if (cfg.cornice) { const cap = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(cfg.w + 0.9, 0.9, cfg.d + 0.9)), cfg.corniceMat || cfg.material); cap.position.y = cfg.h * 0.5 + 0.3; group.add(cap); }
+    if (cfg.cornice) {
+      const cap = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(cfg.w + 1.1, 1.1, cfg.d + 1.1)), cfg.corniceMat || cfg.material);
+      cap.position.y = cfg.h * 0.5 + 0.35;
+      group.add(cap);
+    }
+    if ((cfg.type || 'building') === 'building' && cfg.w >= 14 && cfg.d >= 14) {
+      const trimMat = cfg.corniceMat || cfg.material;
+      if (cfg.y - cfg.h * 0.5 <= 1.2) {
+        const podium = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(cfg.w + 1.6, 2.2, cfg.d + 1.6)), trimMat);
+        podium.position.y = -cfg.h * 0.5 + 1.1;
+        group.add(podium);
+      }
+      const pGeo = this._trackGeo(new THREE.BoxGeometry(0.95, cfg.h, 0.95));
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const fin = new THREE.Mesh(pGeo, trimMat);
+          fin.position.set(sx * (cfg.w * 0.5 + 0.05), 0, sz * (cfg.d * 0.5 + 0.05));
+          group.add(fin);
+        }
+      }
+    }
     if (cfg.helipad) {
       const pad = new THREE.Mesh(this._trackGeo(new THREE.PlaneGeometry(Math.min(cfg.w, cfg.d) * 0.72, Math.min(cfg.w, cfg.d) * 0.72)), this._trackMat(new THREE.MeshStandardMaterial({ map: this._getHelipadTexture(), roughness: 0.8 })));
       pad.rotation.x = -Math.PI / 2; pad.position.y = cfg.h * 0.5 + 0.82; group.add(pad);
@@ -510,7 +530,33 @@ export class MapManager {
     const railMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, roughness: 0.4 }));
     bp.roads.forEach((rd) => {
       const dx = rd.x2 - rd.x1, dz = rd.z2 - rd.z1, len = Math.hypot(dx, dz), alongX = Math.abs(dx) >= Math.abs(dz);
-      this._addStatic(this._trackGeo(new THREE.BoxGeometry(alongX ? len : rd.w, rd.isRail ? 0.9 : 0.14, alongX ? rd.w : len)), rd.isRail ? railMat : roadMat, (rd.x1 + rd.x2) * 0.5, rd.y ?? 0.09, (rd.z1 + rd.z2) * 0.5);
+      if (rd.isRail) {
+        this._addStatic(this._trackGeo(new THREE.BoxGeometry(alongX ? len : rd.w, 0.9, alongX ? rd.w : len)), railMat, (rd.x1 + rd.x2) * 0.5, rd.y ?? 0.09, (rd.z1 + rd.z2) * 0.5);
+        return;
+      }
+      const segs = Math.max(1, Math.min(8, Math.round(len / 68)));
+      const segLen = len / segs;
+      for (let i = 0; i < segs; i++) {
+        const f = (i + 0.5) / segs;
+        const sx = rd.x1 + dx * f;
+        const sz = rd.z1 + dz * f;
+        const sy = rd.y ?? 0.09;
+        const w = alongX ? segLen - 0.1 : rd.w;
+        const d = alongX ? rd.w : segLen - 0.1;
+        const mesh = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(w, 0.18, d)), roadMat);
+        mesh.position.set(sx, sy, sz);
+        mesh.receiveShadow = true;
+        this.mapGroup.add(mesh);
+        const rid = this._nextId('rd');
+        this.physicsWorld.registerStructure({
+          id: rid, mesh, type: 'road',
+          size: { x: w, y: 0.4, z: d },
+          position: { x: sx, y: sy, z: sz },
+          hp: 95, impulseThreshold: 999,
+          debrisColors: [0x27272a, 0x3f3f46, 0xfacc15],
+          debrisCount: 6, points: 45,
+        });
+      }
     });
     bp.bridges.forEach((br) => this._buildBridge(br));
     bp.landmarks.forEach((lm) => this._buildLandmark(lm, bp.palette, bp.isNight));
