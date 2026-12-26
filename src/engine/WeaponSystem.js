@@ -4,16 +4,16 @@ export const WEAPONS = [
   { id: 'laser', label: 'Ion Laser', color: '#38bdf8', cooldown: 0.55 },
   { id: 'nuke', label: 'Tac Nuke', color: '#f97316', cooldown: 0.55 },
   { id: 'quake', label: 'Seismic', color: '#facc15', cooldown: 0.55 },
-  { id: 'blackhole', label: 'Singularity', color: '#a855f7', cooldown: 0.61 },
-  { id: 'rod', label: 'God Rod', color: '#f8fafc', cooldown: 0.57 },
+  { id: 'blackhole', label: 'Singularity', color: '#a855f7', cooldown: 0.55 },
+  { id: 'rod', label: 'God Rod', color: '#f8fafc', cooldown: 0.55 },
   { id: 'napalm', label: 'Napalm', color: '#ef4444', cooldown: 0.55 },
   { id: 'tesla', label: 'Tesla Arc', color: '#60a5fa', cooldown: 0.55 },
-  { id: 'tornado', label: 'Tornado', color: '#2dd4bf', cooldown: 0.65 },
-  { id: 'meteor', label: 'Meteors', color: '#fb923c', cooldown: 0.57 },
+  { id: 'tornado', label: 'Tornado', color: '#2dd4bf', cooldown: 0.55 },
+  { id: 'meteor', label: 'Meteors', color: '#fb923c', cooldown: 0.55 },
   { id: 'freeze', label: 'Cryo', color: '#67e8f9', cooldown: 0.55 },
   { id: 'railgun', label: 'Railgun', color: '#a3e635', cooldown: 0.55 },
-  { id: 'tsar', label: 'Tsar Bomb', color: '#84cc16', cooldown: 1.53 },
-  { id: 'tsunami', label: 'Tsunami', color: '#0ea5e9', cooldown: 0.73 },
+  { id: 'tsar', label: 'Tsar Bomb', color: '#84cc16', cooldown: 0.69 },
+  { id: 'tsunami', label: 'Tsunami', color: '#0ea5e9', cooldown: 0.55 },
 ];
 
 export class WeaponSystem {
@@ -390,6 +390,7 @@ export class WeaponSystem {
         if (dist <= 13) {
           const ff = this.physicsWorld.getDistanceFalloff(dist, 13, 1.7);
           this.physicsWorld.damageStructure(s, 55 * ff * dt, { x: f.x, y: 1, z: f.z }, 32 * ff, 'melt');
+      this.mapManager?.damageVehiclesInRadius?.({ x: f.x, y: 1, z: f.z }, 16, 32 * dt, null, 'melt');
       if (this.mapManager?.damageVehiclesInRadius) this.mapManager.damageVehiclesInRadius({ x: f.x, y: 1, z: f.z }, 16, 32 * dt, null, 'melt');
       if (this.mapManager?.damageVehiclesInRadius) this.mapManager.damageVehiclesInRadius({ x: f.x, y: 1, z: f.z }, 16, 32 * dt, null, 'melt');
         }

@@ -323,6 +323,8 @@ export class PhysicsWorld {
   }
 
   damageStructure(structure, damage, origin, force = 40, damageType = 'blast') {
+    const _isBld = structure && (structure.type === 'building' || structure.type === 'landmark' || !structure.type);
+    if (_isBld && damage > 0 && structure.maxHp && force < 145) damage = Math.min(damage, structure.maxHp * 0.45);
     // Localized impact cap: prevent single blast from vaporizing entire buildings
     const isSlice = structure && (structure.type === 'building' || structure.type === 'landmark' || !structure.type);
     if (isSlice && damage > 0 && structure.maxHp) {
@@ -501,7 +503,7 @@ export class PhysicsWorld {
     if (structure.explosive) {
       this.pendingExplosions.push({ origin: { x, y, z }, radius: structure.explosionRadius, force: structure.explosionForce, damage: structure.explosionDamage, delay: 0.12 + Math.random() * 0.16 });
     }
-    if (blastForce >= 65) if (blastForce >= 145) if (blastForce >= 145) this._runStructuralBFS(structure, { x, y, z }, blastForce);
+    if (blastForce >= 65) if (blastForce >= 145) if (blastForce >= 145) if (blastForce >= 145) this._runStructuralBFS(structure, { x, y, z }, blastForce);
     if (this.onStructureDestroyed) this.onStructureDestroyed(structure);
   }
 
