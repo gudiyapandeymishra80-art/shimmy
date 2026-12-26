@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { PhysicsWorld } from './engine/PhysicsWorld.js';
 import { MapManager, MAP_PRESETS } from './engine/MapManager.js';
+import { Minimap } from './components/Minimap.jsx';
 import { WeaponSystem, WEAPONS } from './engine/WeaponSystem.js';
 import { CameraController } from './engine/CameraController.js';
 import { FirstPersonController } from './engine/FirstPersonController.js';
@@ -26,6 +27,7 @@ export default function App() {
   const engineRef = useRef(null);
   const comboTimerRef = useRef(null);
 
+  const [minimapBp, setMinimapBp] = useState(null);
   const [activeMap, setActiveMap] = useState('downtown');
   const [activeWeapon, setActiveWeapon] = useState('nuke');
   const [followCam, setFollowCam] = useState(false);
@@ -499,6 +501,7 @@ export default function App() {
         </div>
       )}
 
+      <Minimap blueprint={minimapBp} />
       {fpsMode && (
         <>
           <div
