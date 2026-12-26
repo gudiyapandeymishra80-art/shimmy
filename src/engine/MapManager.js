@@ -396,6 +396,26 @@ export class MapManager {
     if (Math.abs(speed) > 14) for (let i = 0; i < this.vehicles.length; i++) { const o = this.vehicles[i]; if (o === v || o.destroyed || o.detached || o.kind === 'heli') continue; if (Math.hypot(o.group.position.x - v.group.position.x, o.group.position.z - v.group.position.z) < 7.2) this._detachVehicle(o, v.group.position, 18, Math.abs(speed) * 0.95); }
     return speed;
   }
+  _resolveVehicleBuildingCollision(v) {
+    const vx = v.group.position.x, vz = v.group.position.z;
+    const vr = Math.max(v.size.x, v.size.z) * 0.42;
+    for (const s of this.physicsWorld.structures.values()) {
+      if (s.destroyed || s.type === 'bridge') continue;
+      const minX = s.position.x - s.size.x * 0.5 - vr;
+      const maxX = s.position.x + s.size.x * 0.5 + vr;
+      const minZ = s.position.z - s.size.z * 0.5 - vr;
+      const maxZ = s.position.z + s.size.z * 0.5 + vr;
+      if (vx > minX && vx < maxX && vz > minZ && vz < maxZ) {
+        const dxL = vx - minX, dxR = maxX - vx, dzT = vz - minZ, dzB = maxZ - vz;
+        const m = Math.min(dxL, dxR, dzT, dzB);
+        if (m === dxL) v.group.position.x = minX;
+        else if (m === dxR) v.group.position.x = maxX;
+        else if (m === dzT) v.group.position.z = minZ;
+        else v.group.position.z = maxZ;
+        v.driveSpeed = (v.driveSpeed || 0) * -0.22;
+      }
+    }
+  }
   _detachVehicle(v, origin, radius, force) {
     if (!v.detached) {
       v.detached = true; v.playerDriven = false; v.parked = false;

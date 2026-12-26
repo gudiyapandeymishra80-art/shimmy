@@ -320,3 +320,42 @@ html, body, #root {
   background: rgba(154, 52, 18, 0.86);
   color: #ffedd5;
 }
+
+/* LANDSCAPE FULLSCREEN REMASTER */
+html, body, #root, .game-root, .game-canvas {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  background: #050a18 !important;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .hud-top {
+    top: max(6px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+  }
+  .stats-pill { padding: 4px 10px; gap: 8px; border-radius: 12px; }
+  .stat-value { font-size: 13px; }
+  .glass-btn { width: 34px; height: 34px; border-radius: 10px; }
+  .fps-joy {
+    width: 84px !important;
+    height: 84px !important;
+    left: max(12px, env(safe-area-inset-left)) !important;
+    bottom: max(56px, calc(env(safe-area-inset-bottom) + 48px)) !important;
+  }
+  .fps-actions {
+    right: max(12px, env(safe-area-inset-right)) !important;
+    bottom: max(56px, calc(env(safe-area-inset-bottom) + 48px)) !important;
+    gap: 6px !important;
+  }
+  .fps-fire-btn { width: 64px !important; height: 64px !important; font-size: 12px !important; }
+  .fps-mini-btn { height: 32px !important; padding: 0 10px !important; font-size: 10px !important; }
+  .weapon-dock, .dock-wrap {
+    bottom: max(6px, env(safe-area-inset-bottom)) !important;
+    padding: 4px 8px !important;
+  }
+}

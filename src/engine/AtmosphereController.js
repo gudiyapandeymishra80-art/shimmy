@@ -67,7 +67,7 @@ function createMoonTexture() {
   g.addColorStop(0.0, '#f8fafc');
   g.addColorStop(0.7, '#dbeafe');
   g.addColorStop(0.92, '#94a3b8');
-  g.addColorStop(1.0, 'rgba(148,163,184,0)');
+  g.addColorStop(1.0, 'rgba(226,232,240,0)');
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(128, 128, 112, 0, Math.PI * 2);
@@ -162,8 +162,8 @@ export class AtmosphereController {
 
     this._moonTex = createMoonTexture();
     this._moonMat = new THREE.SpriteMaterial({
-      map: this._moonTex, color: 0xe2e8f0, transparent: true,
-      depthWrite: false, fog: false,
+      map: this._moonTex, color: 0xf1f5f9, transparent: true,
+      premultipliedAlpha: false, depthWrite: false, fog: false,
     });
     this._moonSprite = new THREE.Sprite(this._moonMat);
     this._moonSprite.scale.set(64, 64, 1);
@@ -329,15 +329,15 @@ export class AtmosphereController {
     this._haloMat.color.copy(this._sunCol);
     this._haloMat.opacity = sunOp * (0.62 + this.godrayAmount * 0.35);
     this._sunCoreMat.opacity = sunOp * 0.96;
-    this._sunHalo.visible = sunOp > 0.02;
-    this._sunCore.visible = sunOp > 0.02;
+    this._sunHalo.visible = isDay && sunOp > 0.04;
+    this._sunCore.visible = isDay && sunOp > 0.04;
 
     this._moonSprite.position.copy(this._moonPos);
     this._moonHalo.position.copy(this._moonPos);
     this._moonMat.opacity = moonOp;
     this._moonHaloMat.opacity = moonOp * 0.42;
-    this._moonSprite.visible = moonOp > 0.02;
-    this._moonHalo.visible = moonOp > 0.02;
+    this._moonSprite.visible = !isDay && moonOp > 0.04;
+    this._moonHalo.visible = !isDay && moonOp > 0.04;
 
     const rayKey = THREE.MathUtils.lerp(a.ray, b.ray, t);
     const rayOpacity = rayKey * this.godrayAmount * (isDay ? 0.42 : 0.24);
