@@ -46,3 +46,121 @@ html, body, #root {
   .weapon-btn { flex-direction: row; height: 36px; min-width: auto; padding: 0 10px; gap: 5px; border-radius: 11px; font-size: 10px; }
   .weapon-btn.selected { transform: translateY(-2px); }
 }
+
+/* First-Person Street Destruction Mode */
+.fps-look-zone {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  touch-action: none;
+  background: transparent;
+}
+
+.fps-crosshair {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 18;
+  pointer-events: none;
+  color: rgba(56, 189, 248, 0.92);
+  filter: drop-shadow(0 0 6px rgba(15, 23, 42, 0.9));
+}
+
+.fps-joy {
+  position: fixed;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.45);
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(8px);
+  z-index: 22;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fps-joy-knob {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(56, 189, 248, 0.8);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.fps-actions {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.fps-actions-row {
+  display: flex;
+  gap: 8px;
+}
+
+.fps-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.6);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  backdrop-filter: blur(8px);
+}
+
+.fps-mini-btn.is-active {
+  background: rgba(245, 158, 11, 0.85);
+  color: #0b1020;
+  border-color: rgba(255, 255, 255, 0.7);
+}
+
+.fps-fire-btn {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  background: radial-gradient(circle at 35% 35%, #f97316, #dc2626);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  box-shadow: 0 8px 22px rgba(220, 38, 38, 0.55);
+  touch-action: none;
+}
+
+.fps-fire-btn:active {
+  transform: scale(0.93);
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .fps-joy {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    width: 84px;
+    height: 84px;
+  }
+  .fps-actions {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  .fps-fire-btn {
+    width: 68px;
+    height: 68px;
+  }
+}

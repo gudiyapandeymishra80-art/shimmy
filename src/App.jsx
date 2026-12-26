@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import {
+  Footprints,
   Crosshair, Bomb, Activity, Orbit, ArrowDownToLine, Flame, Zap, Wind, Sparkles, Snowflake, MoveRight, Waves,
   Map as MapIcon, Move, RotateCcw, Video, VideoOff, Volume2, VolumeX, Car, X,
 } from 'lucide-react';
@@ -8,6 +9,7 @@ import { PhysicsWorld } from './engine/PhysicsWorld.js';
 import { MapManager, MAP_PRESETS } from './engine/MapManager.js';
 import { WeaponSystem, WEAPONS } from './engine/WeaponSystem.js';
 import { CameraController } from './engine/CameraController.js';
+import { FirstPersonController } from './engine/FirstPersonController.js';
 import { SoundSynth } from './engine/SoundSynth.js';
 
 const WEAPON_ICONS = {
@@ -24,6 +26,12 @@ export default function App() {
   const [activeWeapon, setActiveWeapon] = useState('nuke');
   const [followCam, setFollowCam] = useState(false);
   const [panMode, setPanMode] = useState(false);
+  const [fpsMode, setFpsMode] = useState(false);
+  const [sprintOn, setSprintOn] = useState(false);
+  const fpsModeRef = useRef(false);
+  const joyKnobRef = useRef(null);
+  const joyStateRef = useRef({ active: false, pointerId: null, ox: 0, oy: 0 });
+  const lookStateRef = useRef({ active: false, pointerId: null, lx: 0, ly: 0 });
   const [muted, setMuted] = useState(false);
   const [mapModalOpen, setMapModalOpen] = useState(false);
   const [flashActive, setFlashActive] = useState(false);
@@ -71,6 +79,7 @@ export default function App() {
 
     const soundSynth = new SoundSynth();
     const cameraCtrl = new CameraController(camera, renderer.domElement);
+    const fpsCtrl = new FirstPersonController(camera);
     cameraCtrl.radius = initial.w > initial.h ? 105 : 132;
 
     const handleVehicleBoom = () => {
@@ -121,6 +130,7 @@ export default function App() {
     const hitPoint = new THREE.Vector3();
 
     const handleTap = (e) => {
+      if (fpsModeRef.current) return;
       soundSynth.unlock();
       if (cameraCtrl.wasDragGesture()) return;
       const rect = renderer.domElement.getBoundingClientRect();
@@ -159,7 +169,8 @@ export default function App() {
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onOrientation);
 
-    engineRef.current = { mapManager, physicsWorld, weaponSystem, cameraCtrl, soundSynth, applyLighting };
+    engineRef.current = { mapManager, physicsWorld, weaponSystem, cameraCtrl,
+      fpsCtrl, soundSynth, applyLighting };
 
     let animId = 0, last = performance.now(), hudTick = 0;
     const animate = (now) => {
@@ -167,7 +178,13 @@ export default function App() {
       const rawDt = Math.min((now - last) / 1000, 0.05);
       last = now;
       cameraCtrl.setFollowTarget(weaponSystem.getActiveProjectilePosition());
-      const scaledDt = rawDt * cameraCtrl.update(rawDt);
+      let timeScale = 1;
+      if (fpsCtrl.enabled) {
+        fpsCtrl.update(rawDt);
+      } else {
+        timeScale = cameraCtrl.update(rawDt);
+      }
+      const scaledDt = rawDt * timeScale;
       weaponSystem.update(scaledDt);
       mapManager.update(scaledDt, handleVehicleBoom);
       physicsWorld.step(scaledDt);
@@ -190,6 +207,7 @@ export default function App() {
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onOrientation);
       renderer.domElement.removeEventListener('pointerup', handleTap);
+      fpsCtrl.dispose();
       cameraCtrl.dispose(); weaponSystem.dispose(); mapManager.dispose(); physicsWorld.dispose(); soundSynth.dispose(); renderer.dispose();
       if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
       engineRef.current = null;
@@ -209,6 +227,115 @@ export default function App() {
     setMapModalOpen(false);
   };
 
+  const toggleFpsMode = useCallback(() => {
+    const eng = engineRef.current;
+    if (!eng?.fpsCtrl) return;
+    const next = !fpsModeRef.current;
+    fpsModeRef.current = next;
+    setFpsMode(next);
+    if (next) {
+      eng.fpsCtrl.enable({ x: 0, z: 44 }, { x: 0, z: 0 });
+    } else {
+      eng.fpsCtrl.disable();
+      setSprintOn(false);
+    }
+  }, []);
+
+  const fireFromCrosshair = useCallback(() => {
+    const eng = engineRef.current;
+    if (!eng?.fpsCtrl?.enabled || !eng?.weaponSystem) return;
+    const raycaster = new THREE.Raycaster();
+    eng.fpsCtrl.getAimRay(raycaster);
+    const targets = eng.mapManager?.mapGroup ? eng.mapManager.mapGroup.children : [];
+    const hits = raycaster.intersectObjects(targets, true).filter((h) => h.object.visible);
+    let targetPoint;
+    if (hits.length > 0 && hits[0].distance <= 280) {
+      targetPoint = hits[0].point;
+    } else {
+      const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      const planeHit = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(groundPlane, planeHit) && planeHit.distanceTo(eng.fpsCtrl.position) <= 280) {
+        targetPoint = planeHit;
+      } else {
+        targetPoint = raycaster.ray.at(85, new THREE.Vector3());
+        targetPoint.y = Math.max(0, targetPoint.y);
+      }
+    }
+    eng.weaponSystem.fireAt(targetPoint);
+    eng.fpsCtrl.addShake(0.45);
+  }, []);
+
+  const handleJoyDown = useCallback((e) => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const rect = e.currentTarget.getBoundingClientRect();
+    joyStateRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      ox: rect.left + rect.width * 0.5,
+      oy: rect.top + rect.height * 0.5,
+    };
+  }, []);
+
+  const handleJoyMove = useCallback((e) => {
+    const st = joyStateRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    const maxR = 38;
+    const dx = e.clientX - st.ox;
+    const dy = e.clientY - st.oy;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(dist, maxR);
+    const nx = dist > 0 ? (dx / dist) * clamped : 0;
+    const ny = dist > 0 ? (dy / dist) * clamped : 0;
+    if (joyKnobRef.current) {
+      joyKnobRef.current.style.transform = `translate(${nx}px, ${ny}px)`;
+    }
+    engineRef.current?.fpsCtrl?.setMoveInput(nx / maxR, -ny / maxR);
+  }, []);
+
+  const handleJoyUp = useCallback((e) => {
+    const st = joyStateRef.current;
+    if (st.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    st.active = false;
+    st.pointerId = null;
+    if (joyKnobRef.current) {
+      joyKnobRef.current.style.transform = 'translate(0px, 0px)';
+    }
+    engineRef.current?.fpsCtrl?.setMoveInput(0, 0);
+  }, []);
+
+  const handleLookDown = useCallback((e) => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    lookStateRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      lx: e.clientX,
+      ly: e.clientY,
+    };
+  }, []);
+
+  const handleLookMove = useCallback((e) => {
+    const st = lookStateRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    const dx = e.clientX - st.lx;
+    const dy = e.clientY - st.ly;
+    st.lx = e.clientX;
+    st.ly = e.clientY;
+    engineRef.current?.fpsCtrl?.applyLookDelta(dx, dy);
+  }, []);
+
+  const handleLookUp = useCallback((e) => {
+    const st = lookStateRef.current;
+    if (st.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    st.active = false;
+    st.pointerId = null;
+  }, []);
+
   return (
     <div className="game-root">
       <div ref={mountRef} className="game-canvas" />
@@ -226,6 +353,7 @@ export default function App() {
         <div className="hud-actions">
           <button type="button" className="glass-btn" onClick={() => setMapModalOpen(true)} aria-label="Select Map"><MapIcon size={18} /></button>
           <button type="button" className={`glass-btn ${panMode ? 'is-active' : ''}`} onClick={() => { const n = !panMode; setPanMode(n); engineRef.current?.cameraCtrl.setPanMode(n); }} aria-label="Toggle Pan Camera"><Move size={18} /></button>
+          <button type="button" className={`glass-btn ${fpsMode ? 'is-active' : ''}`} onClick={toggleFpsMode} aria-label="Toggle Street Mode"><Footprints size={18} /></button>
           <button type="button" className={`glass-btn ${followCam ? 'is-active' : ''}`} onClick={() => { const n = !followCam; setFollowCam(n); engineRef.current?.cameraCtrl.setFollowEnabled(n); }} aria-label="Toggle Follow Camera">{followCam ? <Video size={18} /> : <VideoOff size={18} />}</button>
           <button type="button" className="glass-btn" onClick={() => handleLoadMap(activeMap)} aria-label="Reset Map"><RotateCcw size={18} /></button>
           <button type="button" className="glass-btn" onClick={() => { const n = !muted; setMuted(n); engineRef.current?.soundSynth.setMuted(n); }} aria-label="Toggle Audio">{muted ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>
@@ -278,6 +406,63 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {fpsMode && (
+        <>
+          <div
+            className="fps-look-zone"
+            onPointerDown={handleLookDown}
+            onPointerMove={handleLookMove}
+            onPointerUp={handleLookUp}
+            onPointerCancel={handleLookUp}
+          />
+          <div className="fps-crosshair" aria-hidden="true">
+            <Crosshair size={26} strokeWidth={1.8} />
+          </div>
+          <div
+            className="fps-joy"
+            onPointerDown={handleJoyDown}
+            onPointerMove={handleJoyMove}
+            onPointerUp={handleJoyUp}
+            onPointerCancel={handleJoyUp}
+            aria-label="Walk Joystick"
+          >
+            <div ref={joyKnobRef} className="fps-joy-knob" />
+          </div>
+          <div className="fps-actions">
+            <div className="fps-actions-row">
+              <button
+                type="button"
+                className={`fps-mini-btn ${sprintOn ? 'is-active' : ''}`}
+                onClick={() => {
+                  const next = !sprintOn;
+                  setSprintOn(next);
+                  engineRef.current?.fpsCtrl?.setSprint(next);
+                }}
+              >
+                <Zap size={16} /> RUN
+              </button>
+              <button
+                type="button"
+                className="fps-mini-btn"
+                onClick={() => engineRef.current?.fpsCtrl?.jump()}
+              >
+                JUMP
+              </button>
+            </div>
+            <button
+              type="button"
+              className="fps-fire-btn"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                fireFromCrosshair();
+              }}
+            >
+              FIRE
+            </button>
+          </div>
+        </>
       )}
     </div>
   );
