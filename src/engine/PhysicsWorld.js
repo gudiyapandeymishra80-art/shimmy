@@ -323,6 +323,11 @@ export class PhysicsWorld {
   }
 
   damageStructure(structure, damage, origin, force = 40, damageType = 'blast') {
+    // Localized impact cap: prevent single blast from vaporizing entire buildings
+    const isSlice = structure && (structure.type === 'building' || structure.type === 'landmark' || !structure.type);
+    if (isSlice && damage > 0 && structure.maxHp) {
+      damage = Math.min(damage, structure.maxHp * 0.58);
+    }
     if (!structure || structure.destroyed || damage <= 0) return false;
 
     // Brittle bonus when hitting frozen structures
@@ -425,7 +430,8 @@ export class PhysicsWorld {
       if (dist > radius) continue;
       const falloff = this.getDistanceFalloff(dist, radius, 1.8);
       if (falloff <= 0.01) continue;
-      this.damageStructure(structure, damage * falloff, origin, force * falloff, damageType);
+      const localFalloff = Math.pow(Math.max(0, falloff), 2.1);
+      if (localFalloff >= 0.08) this.damageStructure(structure, damage * localFalloff, origin, force * localFalloff, damageType);
     }
 
     for (let i = 0; i < this.debrisPool.length; i++) {
@@ -487,7 +493,7 @@ export class PhysicsWorld {
       for (let i = 0; i < children.length; i++) {
         const child = this.structures.get(children[i]);
         if (child && !child.destroyed) {
-          this.damageStructure(child, Math.round(child.maxHp * 0.28), { x, y, z }, Math.max(14, blastForce * 0.35));
+          this.damageStructure(child, Math.round(child.maxHp * 0.08), { x, y, z }, Math.max(8, blastForce * 0.22));
         }
       }
     }
@@ -495,7 +501,7 @@ export class PhysicsWorld {
     if (structure.explosive) {
       this.pendingExplosions.push({ origin: { x, y, z }, radius: structure.explosionRadius, force: structure.explosionForce, damage: structure.explosionDamage, delay: 0.12 + Math.random() * 0.16 });
     }
-    this._runStructuralBFS(structure, { x, y, z }, blastForce);
+    if (blastForce >= 65) this._runStructuralBFS(structure, { x, y, z }, blastForce);
     if (this.onStructureDestroyed) this.onStructureDestroyed(structure);
   }
 
@@ -558,7 +564,7 @@ export class PhysicsWorld {
     for (let i = this.pendingExplosions.length - 1; i >= 0; i--) {
       const item = this.pendingExplosions[i];
       item.delay -= dt;
-      if (item.delay <= 0) { this.pendingExplosions.splice(i, 1); this.applyExplosion(item.origin, item.radius, item.force, item.damage, true); }
+      if (item.delay <= 0) { this.pendingExplosions.splice(i, 1); this.applyExplosion(item.origin, item.radius, item.force, item.damage, true, item.damageType || 'blast'); }
     }
 
     this.world.step(FIXED_TIME_STEP, dt, MAX_SUB_STEPS);

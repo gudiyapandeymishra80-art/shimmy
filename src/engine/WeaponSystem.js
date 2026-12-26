@@ -40,19 +40,78 @@ export class WeaponSystem {
   }
 
   _initAssets() {
+    
+    // Procedural CanvasTextures for layered, non-flat attack VFX
+    const _makeGlowTex = (c0, c1, c2) => {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+      const g = c.getContext('2d');
+      const r = g.createRadialGradient(64, 64, 2, 64, 64, 62);
+      r.addColorStop(0, c0); r.addColorStop(0.38, c1); r.addColorStop(1, c2);
+      g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+      const t = new THREE.CanvasTexture(c); t.needsUpdate = true; return t;
+    };
+    const _makeRingTex = (c0, c1) => {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const g = c.getContext('2d');
+      const r = g.createRadialGradient(128, 128, 66, 128, 128, 126);
+      r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(0.45, c0);
+      r.addColorStop(0.75, c1); r.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = r; g.fillRect(0, 0, 256, 256);
+      const t = new THREE.CanvasTexture(c); t.needsUpdate = true; return t;
+    };
+    const _makeBeamTex = (c0, c1) => {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+      const g = c.getContext('2d');
+      const lg = g.createLinearGradient(0, 0, 64, 0);
+      lg.addColorStop(0, 'rgba(255,255,255,0)');
+      lg.addColorStop(0.28, c0); lg.addColorStop(0.5, '#ffffff');
+      lg.addColorStop(0.72, c0); lg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = lg; g.fillRect(0, 0, 64, 256);
+      g.globalAlpha = 0.45;
+      for (let y = 0; y < 256; y += 18) {
+        g.fillStyle = c1; g.fillRect(0, y, 64, 5);
+      }
+      const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t;
+    };
+    const _makeSwirlTex = (c0, c1) => {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const g = c.getContext('2d');
+      const lg = g.createLinearGradient(0, 0, 0, 256);
+      lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.25, c0);
+      lg.addColorStop(0.55, c1); lg.addColorStop(0.85, c0); lg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = lg; g.fillRect(0, 0, 256, 256);
+      g.strokeStyle = 'rgba(255,255,255,0.42)'; g.lineWidth = 4;
+      for (let i = 0; i < 9; i++) {
+        const y = 20 + i * 26;
+        g.beginPath(); g.moveTo(0, y);
+        g.bezierCurveTo(85, y - 14, 170, y + 14, 256, y); g.stroke();
+      }
+      const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t;
+    };
+    this._fxTextures = {
+      glowFire: _makeGlowTex('rgba(255,250,210,1)', 'rgba(255,120,30,0.85)', 'rgba(180,30,0,0)'),
+      glowPlasma: _makeGlowTex('rgba(240,248,255,1)', 'rgba(168,85,247,0.85)', 'rgba(40,10,80,0)'),
+      glowCyan: _makeGlowTex('rgba(240,253,255,1)', 'rgba(56,189,248,0.85)', 'rgba(12,74,110,0)'),
+      ringHot: _makeRingTex('rgba(255,235,160,0.95)', 'rgba(255,110,20,0.65)'),
+      ringCool: _makeRingTex('rgba(220,250,255,0.95)', 'rgba(56,189,248,0.6)'),
+      beamCyan: _makeBeamTex('rgba(56,189,248,0.95)', 'rgba(224,242,254,0.85)'),
+      beamGold: _makeBeamTex('rgba(250,204,21,0.95)', 'rgba(255,255,255,0.9)'),
+      swirlWind: _makeSwirlTex('rgba(153,246,228,0.72)', 'rgba(240,253,250,0.48)'),
+      swirlWave: _makeSwirlTex('rgba(14,165,233,0.88)', 'rgba(186,230,253,0.65)'),
+    };
     this.laserGeo = new THREE.CylinderGeometry(0.9, 1.35, 110, 12, 1, true);
-    this.laserMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+    this.laserMat = new THREE.MeshBasicMaterial({ map: this._fxTextures.beamCyan, color: 0x7dd3fc, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
     this.nukeGeo = new THREE.SphereGeometry(1.6, 14, 14);
     this.nukeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.5 });
     this.rodGeo = new THREE.CylinderGeometry(0.5, 0.85, 16, 10);
-    this.rodMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+    this.rodMat = new THREE.MeshBasicMaterial({ map: this._fxTextures.beamGold, color: 0xfffbeb, transparent: true, opacity: 0.98, depthWrite: false, blending: THREE.AdditiveBlending });
     this.ringGeo = new THREE.RingGeometry(1.2, 2.2, 36); this.ringGeo.rotateX(-Math.PI / 2);
     this.holeGeo = new THREE.SphereGeometry(2.6, 18, 18);
     this.holeMat = new THREE.MeshBasicMaterial({ color: 0x05030a });
     this.accretionGeo = new THREE.TorusGeometry(4.2, 0.48, 10, 32);
-    this.accretionMat = new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.9 });
+    this.accretionMat = new THREE.MeshBasicMaterial({ map: this._fxTextures.ringCool, color: 0xc084fc, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
     this.tornadoRingGeo = new THREE.TorusGeometry(1, 0.22, 6, 20); this.tornadoRingGeo.rotateX(Math.PI / 2);
-    this.tornadoMat = new THREE.MeshBasicMaterial({ color: 0x99f6e4, transparent: true, opacity: 0.65 });
+    this.tornadoMat = new THREE.MeshBasicMaterial({ map: this._fxTextures.swirlWind, color: 0xccfbf1, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false });
   }
 
   setWeapon(id) { if (WEAPONS.some((w) => w.id === id)) this.activeWeapon = id; }
@@ -170,7 +229,7 @@ export class WeaponSystem {
       if (Math.abs(s.position.z - z) <= 10) {
         const d = Math.abs(s.position.x - x);
         const f = this.physicsWorld.getDistanceFalloff(d, 140, 1.1);
-        this.physicsWorld.damageStructure(s, 260 * f, { x, y: 8, z }, 120 * f, 'kinetic');
+        this.physicsWorld.damageStructure(s, 115 * f, { x, y: 8, z }, 62 * f, 'kinetic');
       }
     }
     this.mapManager.damageVehiclesInRadius({ x, y: 2, z }, 20, 140, this.onVehicleDestroyed); this.mapManager.damageTreesInRadius?.({ x, y: 2, z }); this.npcSystem?.reactToBlast({ x, y: 2, z }, 20, Math.min(48, (140) * 0.45));
@@ -180,7 +239,7 @@ export class WeaponSystem {
   _fireTsunami(x, z) {
     const wall = new THREE.Mesh(
       new THREE.BoxGeometry(88, 18, 8),
-      new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.78 })
+      new THREE.MeshBasicMaterial({ map: this._fxTextures.swirlWave, color: 0x38bdf8, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false })
     );
     wall.position.set(x, 9, z - 60);
     this.effectsGroup.add(wall);
@@ -200,7 +259,7 @@ export class WeaponSystem {
     this.soundSynth.playTornadoWind();
   }
   _fireQuake(x, z) {
-    const mat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
+    const mat = new THREE.MeshBasicMaterial({ map: this._fxTextures.beamGold, color: 0xfef08a, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
     const mesh = new THREE.Mesh(this.ringGeo, mat); mesh.position.set(x, 0.35, z); this.effectsGroup.add(mesh);
     this.quakes.push({ mesh, mat, origin: new THREE.Vector3(x, 0, z), radius: 1.5, maxRadius: 68, speed: 38, hitIds: new Set() });
     this.soundSynth.playQuake(); if (this.onShake) this.onShake(0.85);
@@ -214,7 +273,7 @@ export class WeaponSystem {
     this.soundSynth.playSingularity(false); if (this.onShake) this.onShake(0.45);
   }
   _spawnShockwave(x, z, maxRadius, colorHex) {
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false });
+    const mat = new THREE.MeshBasicMaterial({ map: (colorHex === 0x38bdf8 || colorHex === 0xa855f7 || colorHex === 0x06b6d4) ? this._fxTextures.ringCool : this._fxTextures.ringHot, color: colorHex, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
     const mesh = new THREE.Mesh(this.ringGeo, mat); mesh.position.set(x, 0.6, z); this.effectsGroup.add(mesh);
     this.shockwaves.push({ mesh, mat, age: 0, duration: 0.95, maxRadius });
   }
@@ -257,7 +316,7 @@ export class WeaponSystem {
       if (m.mesh.position.y <= 1.5) {
         const p = { x: m.mesh.position.x, y: 1.5, z: m.mesh.position.z };
         this.effectsGroup.remove(m.mesh); this.meteors.splice(i, 1);
-        this.physicsWorld.applyExplosion(p, 24, 125, 165, false);
+        this.physicsWorld.applyExplosion(p, 12, 85, 115, false, 'kinetic');
         this.mapManager.damageVehiclesInRadius(p, 26, 130, this.onVehicleDestroyed); this.mapManager.damageTreesInRadius?.(p, 26, 130); this.npcSystem?.reactToBlast(p, 26, Math.min(48, (130) * 0.45));
         this._spawnShockwave(p.x, p.z, 28, 0xfb923c);
         this.soundSynth.playExplosion(1.1);
@@ -270,7 +329,7 @@ export class WeaponSystem {
         if (Math.abs(s.position.x - w.x) <= 44 && Math.abs(s.position.z - w.z) <= 8 && s.position.y < 18) {
           w.hitIds.add(s.id);
           const f = this.physicsWorld.getDistanceFalloff(w.age, w.duration, 1.2);
-          this.physicsWorld.damageStructure(s, 185 * Math.max(0.25, f), { x: w.x, y: 4, z: w.z }, 85);
+          this.physicsWorld.damageStructure(s, 92 * Math.max(0.25, f), { x: w.x, y: 4, z: w.z }, 54, 'kinetic');
         }
       }
       this.mapManager.damageVehiclesInRadius({ x: w.x, y: 2, z: w.z }, 32, 130, this.onVehicleDestroyed); this.mapManager.damageTreesInRadius?.({ x: w.x, y: 2, z: w.z }); this.npcSystem?.reactToBlast({ x: w.x, y: 2, z: w.z }, 32, Math.min(48, (130) * 0.45));
@@ -281,7 +340,7 @@ export class WeaponSystem {
       if (n.mesh.position.y <= 1.2) {
         this.effectsGroup.remove(n.mesh); this.nukes.splice(i, 1);
         const o = { x: n.x, y: 2, z: n.z };
-        this.physicsWorld.applyExplosion(o, 48, 175, 250, false);
+        this.physicsWorld.applyExplosion(o, 18, 92, 135, false, 'blast');
         this.mapManager.damageVehiclesInRadius(o, 52, 180, this.onVehicleDestroyed); this.mapManager.damageTreesInRadius?.(o, 52, 180); this.npcSystem?.reactToBlast(o, 52, Math.min(48, (180) * 0.45));
         this._spawnShockwave(n.x, n.z, 54, 0xfef08a);
         this.soundSynth.playExplosion(1.9); if (this.onFlash) this.onFlash(); if (this.onShake) this.onShake(1.0);
@@ -294,7 +353,7 @@ export class WeaponSystem {
       if (r.mesh.position.y <= 2) {
         this.effectsGroup.remove(r.mesh); this.rods.splice(i, 1);
         const o = { x: r.x, y: 1.5, z: r.z };
-        this.physicsWorld.applyExplosion(o, 38, 225, 340, false, 'kinetic');
+        this.physicsWorld.applyExplosion(o, 12, 130, 165, false, 'kinetic');
         this.mapManager.damageVehiclesInRadius(o, 42, 220, this.onVehicleDestroyed); this.mapManager.damageTreesInRadius?.(o, 42, 220); this.npcSystem?.reactToBlast(o, 42, Math.min(48, (220) * 0.45));
         this._spawnShockwave(r.x, r.z, 46, 0xf8fafc);
         this.soundSynth.playSonicBoom(); if (this.onFlash) this.onFlash(); if (this.onShake) this.onShake(1.0);
@@ -329,7 +388,7 @@ export class WeaponSystem {
         const dist = Math.hypot(s.position.x - t.x, s.position.z - t.z);
         if (dist <= 22) {
           const ff = this.physicsWorld.getDistanceFalloff(dist, 22, 1.6);
-          this.physicsWorld.damageStructure(s, 110 * ff * dt, { x: t.x, y: 8, z: t.z }, 40 * ff);
+          this.physicsWorld.damageStructure(s, 72 * ff * dt, { x: t.x, y: 8, z: t.z }, 38 * ff, 'seismic');
         }
       }
       this.mapManager.damageVehiclesInRadius({ x: t.x, y: 4, z: t.z }, 24, 55 * dt + 28, this.onVehicleDestroyed); this.mapManager.damageTreesInRadius?.({ x: t.x, y: 4, z: t.z }); this.npcSystem?.reactToBlast({ x: t.x, y: 4, z: t.z }, 24, Math.min(48, (55 * dt + 28) * 0.45));
@@ -386,7 +445,7 @@ export class WeaponSystem {
       }
       if (s.timer >= s.duration) {
         this.effectsGroup.remove(s.group); this.singularities.splice(i, 1);
-        this.physicsWorld.applyExplosion(s.origin, 44, 180, 220, false);
+        this.physicsWorld.applyExplosion(s.origin, 16, 95, 125, false, 'electric');
         this.mapManager.damageVehiclesInRadius(s.origin, 46, 180, this.onVehicleDestroyed); this.mapManager.damageTreesInRadius?.(s.origin, 46, 180); this.npcSystem?.reactToBlast(s.origin, 46, Math.min(48, (180) * 0.45));
         this._spawnShockwave(s.origin.x, s.origin.z, 46, 0xc084fc);
         this.soundSynth.playSingularity(true); if (this.onShake) this.onShake(0.95);
