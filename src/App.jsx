@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { PhysicsWorld } from './engine/PhysicsWorld.js';
 import { MapManager, MAP_PRESETS } from './engine/MapManager.js';
+import { NpcSystem } from './engine/NpcSystem.js';
 import { Minimap } from './components/Minimap.jsx';
 import { WeaponSystem, WEAPONS } from './engine/WeaponSystem.js';
 import { CameraController } from './engine/CameraController.js';
@@ -150,6 +151,7 @@ export default function App() {
     });
 
     const mapManager = new MapManager(scene, physicsWorld);
+    const npcSystem = new NpcSystem(scene);
     const applyLighting = (preset) => {
       ambientLight.intensity = preset.ambientIntensity;
       hemiLight.color.setHex(preset.hemiSky);
@@ -159,6 +161,7 @@ export default function App() {
       sunLight.intensity = preset.sunIntensity;
     };
     applyLighting(mapManager.loadMap('downtown'));
+    npcSystem.populateForMap(mapManager.getMinimapBlueprint(), mapManager);
     setStats(physicsWorld.getDestructionStats());
 
     const weaponSystem = new WeaponSystem(scene, physicsWorld, mapManager, soundSynth, {
@@ -290,7 +293,8 @@ export default function App() {
       renderer.domElement.removeEventListener('pointerup', handleTap);
       fpsCtrl.dispose();
       atmosphere.dispose();
-      cameraCtrl.dispose(); weaponSystem.dispose(); mapManager.dispose(); physicsWorld.dispose(); soundSynth.dispose(); renderer.dispose();
+      cameraCtrl.dispose(); weaponSystem.dispose(); npcSystem.dispose();
+      mapManager.dispose(); physicsWorld.dispose(); soundSynth.dispose(); renderer.dispose();
       if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
       engineRef.current = null;
     };
