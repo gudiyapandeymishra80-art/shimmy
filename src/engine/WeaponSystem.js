@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 
 export const WEAPONS = [
-  { id: 'laser', label: 'Ion Laser', color: '#38bdf8', cooldown: 1.8 },
-  { id: 'nuke', label: 'Tac Nuke', color: '#f97316', cooldown: 2.6 },
-  { id: 'quake', label: 'Seismic', color: '#facc15', cooldown: 2.2 },
-  { id: 'blackhole', label: 'Singularity', color: '#a855f7', cooldown: 3.0 },
-  { id: 'rod', label: 'God Rod', color: '#f8fafc', cooldown: 2.8 },
-  { id: 'napalm', label: 'Napalm', color: '#ef4444', cooldown: 2.4 },
-  { id: 'tesla', label: 'Tesla Arc', color: '#60a5fa', cooldown: 1.6 },
-  { id: 'tornado', label: 'Tornado', color: '#2dd4bf', cooldown: 3.2 },
-  { id: 'meteor', label: 'Meteors', color: '#fb923c', cooldown: 2.8 },
-  { id: 'freeze', label: 'Cryo', color: '#67e8f9', cooldown: 2.2 },
-  { id: 'railgun', label: 'Railgun', color: '#a3e635', cooldown: 1.5 },
-  { id: 'tsunami', label: 'Tsunami', color: '#0ea5e9', cooldown: 3.6 },
+  { id: 'laser', label: 'Ion Laser', color: '#38bdf8', cooldown: 0.81 },
+  { id: 'nuke', label: 'Tac Nuke', color: '#f97316', cooldown: 1.17 },
+  { id: 'quake', label: 'Seismic', color: '#facc15', cooldown: 0.99 },
+  { id: 'blackhole', label: 'Singularity', color: '#a855f7', cooldown: 1.35 },
+  { id: 'rod', label: 'God Rod', color: '#f8fafc', cooldown: 1.26 },
+  { id: 'napalm', label: 'Napalm', color: '#ef4444', cooldown: 1.08 },
+  { id: 'tesla', label: 'Tesla Arc', color: '#60a5fa', cooldown: 0.72 },
+  { id: 'tornado', label: 'Tornado', color: '#2dd4bf', cooldown: 1.44 },
+  { id: 'meteor', label: 'Meteors', color: '#fb923c', cooldown: 1.26 },
+  { id: 'freeze', label: 'Cryo', color: '#67e8f9', cooldown: 0.99 },
+  { id: 'railgun', label: 'Railgun', color: '#a3e635', cooldown: 0.68 },
+  { id: 'tsar', label: 'Tsar Bomb', color: '#84cc16', cooldown: 3.4 },
+  { id: 'tsunami', label: 'Tsunami', color: '#0ea5e9', cooldown: 1.62 },
 ];
 
 export class WeaponSystem {
@@ -287,6 +288,26 @@ export class WeaponSystem {
   }
 
   update(dt) {
+    if (this._mushroomClouds && this._mushroomClouds.length) {
+      for (let i = this._mushroomClouds.length - 1; i >= 0; i--) {
+        const mc = this._mushroomClouds[i];
+        mc.age += dt;
+        const p = Math.min(1, mc.age / mc.maxAge);
+        const sXZ = 0.35 + p * 1.45;
+        const sY = 0.2 + Math.pow(p, 0.65) * 1.95;
+        mc.grp.scale.set(sXZ, sY, sXZ);
+        mc.grp.rotation.y += dt * 0.16;
+        if (p > 0.55) {
+          const fade = Math.max(0, 1 - (p - 0.55) / 0.45);
+          mc.stemMat.opacity = 0.88 * fade;
+          mc.capMat.opacity = 0.92 * fade;
+        }
+        if (mc.age >= mc.maxAge) {
+          this.scene.remove(mc.grp);
+          this._mushroomClouds.splice(i, 1);
+        }
+      }
+    }
     for (const [id, val] of this.cooldowns.entries()) {
       const next = val - dt;
       if (next <= 0) this.cooldowns.delete(id); else this.cooldowns.set(id, next);
@@ -369,6 +390,7 @@ export class WeaponSystem {
         if (dist <= 13) {
           const ff = this.physicsWorld.getDistanceFalloff(dist, 13, 1.7);
           this.physicsWorld.damageStructure(s, 55 * ff * dt, { x: f.x, y: 1, z: f.z }, 32 * ff, 'melt');
+      if (this.mapManager?.damageVehiclesInRadius) this.mapManager.damageVehiclesInRadius({ x: f.x, y: 1, z: f.z }, 16, 32 * dt, null, 'melt');
         }
       }
       if (f.age >= f.duration) this.napalmFires.splice(i, 1);
@@ -468,4 +490,56 @@ export class WeaponSystem {
     [this.laserGeo, this.laserMat, this.nukeGeo, this.nukeMat, this.rodGeo, this.rodMat, this.ringGeo, this.holeGeo, this.holeMat, this.accretionGeo, this.accretionMat, this.tornadoRingGeo, this.tornadoMat].forEach((x) => x.dispose());
     this.scene.remove(this.effectsGroup);
   }
+  triggerTsarBomb(origin) {
+    const o = { x: origin.x, y: 2, z: origin.z };
+    this.soundSynth?.playExplosion?.(1.65);
+    this.cameraCtrl?.addShake?.(1.85);
+    // True mass-destruction blast (force 220 >= 145 triggers BFS building collapse!)
+    this.physicsWorld.applyExplosion(o, 68, 220, 420, false, 'blast');
+    this.mapManager?.damageVehiclesInRadius?.(o, 72, 160, null, 'blast');
+    this.mapManager?.damageTreesInRadius?.(o, 72, 140);
+    this.npcSystem?.reactToBlast?.(o, 80, 75);
+    this._spawnShockwave?.(o.x, o.z, 95, 0x84cc16);
+    this._spawnShockwave?.(o.x, o.z, 68, 0xfef08a);
+
+    // Persistent glowing radioactive crater
+    const craterGrp = new THREE.Group();
+    const rim = new THREE.Mesh(
+      new THREE.CylinderGeometry(24, 29, 1.2, 24),
+      new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.98 })
+    );
+    rim.position.y = 0.25;
+    const core = new THREE.Mesh(
+      new THREE.CircleGeometry(18, 24),
+      new THREE.MeshBasicMaterial({ map: this._fxTextures.glowRad, color: 0xa3e635, transparent: true, opacity: 0.92, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    core.rotation.x = -Math.PI / 2;
+    core.position.y = 0.92;
+    craterGrp.add(rim, core);
+    craterGrp.position.set(o.x, 0, o.z);
+    this.scene.add(craterGrp);
+
+    // Rising 3D Radioactive Mushroom Cloud
+    const cloudGrp = new THREE.Group();
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0x57534e, emissive: 0xf97316, emissiveIntensity: 0.55, transparent: true, opacity: 0.88, roughness: 0.95 });
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x78716c, emissive: 0x84cc16, emissiveIntensity: 0.72, transparent: true, opacity: 0.92, roughness: 0.9 });
+    const skirt = new THREE.Mesh(new THREE.TorusGeometry(16, 4.5, 10, 22), stemMat);
+    skirt.rotation.x = Math.PI / 2; skirt.position.y = 2.5;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 8.2, 34, 14), stemMat);
+    stem.position.y = 17;
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(18, 18, 14), capMat);
+    cap.scale.set(1.55, 0.72, 1.55); cap.position.y = 35;
+    const glow = new THREE.Mesh(
+      new THREE.SphereGeometry(14, 14, 12),
+      new THREE.MeshBasicMaterial({ map: this._fxTextures.glowFire, color: 0xfef08a, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    glow.position.y = 33;
+    cloudGrp.add(skirt, stem, cap, glow);
+    cloudGrp.position.set(o.x, 0, o.z);
+    cloudGrp.scale.set(0.35, 0.2, 0.35);
+    this.scene.add(cloudGrp);
+    if (!this._mushroomClouds) this._mushroomClouds = [];
+    this._mushroomClouds.push({ grp: cloudGrp, stemMat, capMat, age: 0, maxAge: 10.5 });
+  }
+
 }

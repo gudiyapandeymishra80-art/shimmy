@@ -210,6 +210,66 @@ export class MapManager {
   }
 
   
+  _getGreenBeltAssets() {
+    if (this._gbCache && this._gbMapKey === this.currentMapId) return this._gbCache;
+    const isDesert = this.currentMapId === 'desert';
+    const isCyber = this.currentMapId === 'cyberpunk';
+    const isAlpine = this.currentMapId === 'alpine';
+    const curbHex = isDesert ? 0xa8a29e : isCyber ? 0x334155 : 0x94a3b8;
+    const grassHex = isDesert ? 0x6b8e4e : isCyber ? 0x15803d : isAlpine ? 0x1e6b52 : 0x2f855a;
+    const hedgeHex = isDesert ? 0x4f772d : isCyber ? 0x16a34a : isAlpine ? 0x166534 : 0x22543d;
+    const bloomPalette = isCyber ? [0x38bdf8, 0xe879f9, 0xfef08a] : isDesert ? [0xfbbf24, 0xfb923c, 0xfef3c7] : [0xfef08a, 0xfb7185, 0xf8fafc];
+    this._gbMapKey = this.currentMapId;
+    this._gbCache = {
+      curbMat: this._trackMat(new THREE.MeshStandardMaterial({ color: curbHex, roughness: 0.92 })),
+      grassMat: this._trackMat(new THREE.MeshStandardMaterial({ color: grassHex, roughness: 0.95 })),
+      hedgeMat: this._trackMat(new THREE.MeshStandardMaterial({ color: hedgeHex, roughness: 0.9 })),
+      bloomMats: bloomPalette.map((c) => this._trackMat(new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }))),
+      hedgeGeo: this._trackGeo(new THREE.BoxGeometry(1.6, 0.95, 1.6)),
+      bloomGeo: this._trackGeo(new THREE.SphereGeometry(0.32, 6, 5)),
+    };
+    return this._gbCache;
+  }
+
+  _addGreenBelt(b, baseY = 0) {
+    const seed = Math.abs(Math.round((b.x || 0) * 3 + (b.z || 0) * 7));
+    if (seed % 9 > 4) return;
+    const assets = this._getGreenBeltAssets();
+    const w = b.w || 26, d = b.d || 26, beltW = 2.4, gap = 0.55;
+    const curbH = 0.36, grassH = 0.44;
+    const grp = new THREE.Group();
+    grp.position.set(b.x, 0, b.z);
+    const sides = [
+      { id: 0, sx: w + (beltW + gap) * 2, sz: beltW, px: 0, pz: d * 0.5 + gap + beltW * 0.5, alongX: true },
+      { id: 1, sx: w + (beltW + gap) * 2, sz: beltW, px: 0, pz: -(d * 0.5 + gap + beltW * 0.5), alongX: true },
+      { id: 2, sx: beltW, sz: d + gap * 2, px: w * 0.5 + gap + beltW * 0.5, pz: 0, alongX: false },
+      { id: 3, sx: beltW, sz: d + gap * 2, px: -(w * 0.5 + gap + beltW * 0.5), pz: 0, alongX: false },
+    ];
+    const skipSide = (seed % 3 === 0) ? (seed % 4) : -1;
+    sides.forEach((s) => {
+      if (s.id === skipSide) return;
+      const curb = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(s.sx, curbH, s.sz)), assets.curbMat);
+      curb.position.set(s.px, baseY + curbH * 0.5, s.pz); curb.receiveShadow = true; grp.add(curb);
+      const turf = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(Math.max(0.8, s.sx - 0.38), grassH, Math.max(0.8, s.sz - 0.38))), assets.grassMat);
+      turf.position.set(s.px, baseY + grassH * 0.5, s.pz); turf.receiveShadow = true; grp.add(turf);
+      const len = s.alongX ? s.sx : s.sz;
+      const count = Math.max(2, Math.floor(len / 6.5));
+      for (let i = 0; i < count; i++) {
+        const t = count === 1 ? 0 : (i / (count - 1) - 0.5) * (len - 3.6);
+        const hx = s.alongX ? s.px + t : s.px, hz = s.alongX ? s.pz : s.pz + t;
+        const hedge = new THREE.Mesh(assets.hedgeGeo, assets.hedgeMat);
+        hedge.scale.set(s.alongX ? 1.15 : 0.72, 0.75 + ((seed + i) % 3) * 0.16, s.alongX ? 0.72 : 1.15);
+        hedge.position.set(hx, baseY + grassH + 0.36, hz); hedge.castShadow = true; grp.add(hedge);
+        if ((seed + i) % 2 === 0) {
+          const bloom = new THREE.Mesh(assets.bloomGeo, assets.bloomMats[(seed + i) % assets.bloomMats.length]);
+          bloom.position.set(hx + (s.alongX ? 0.45 : 0), baseY + grassH + 0.62, hz + (s.alongX ? 0 : 0.45));
+          grp.add(bloom);
+        }
+      }
+    });
+    this.mapGroup.add(grp);
+  }
+
   _addSlicedStack(cfg, slices = 3) {
     const n = Math.max(1, Math.min(5, slices));
     const sliceH = cfg.h / n;
@@ -250,6 +310,7 @@ export class MapManager {
       const id = this._addCyl({ prefix: 'bld', x: b.x, y: baseY + b.h * 0.5, z: b.z, rTop: b.w * 0.44, rBot: b.w * 0.48, h: b.h, material: mat, hp: b.hp, points: b.points, debrisColors: debris });
       if (b.dome) this._addDome({ prefix: 'bdome', x: b.x, y: baseY + b.h, z: b.z, r: b.w * 0.42, material: trim, supportedBy: id }); return;
     }
+    this._addGreenBelt(b, baseY);
     if (b.shape === 'stepped') {
       const h1 = b.h * 0.58, h2 = b.h * 0.42;
       const base = this._addSlicedStack({ prefix: 'bld', x: b.x, y: baseY + h1 * 0.5, z: b.z, w: b.w, h: h1, d: b.d, material: mat, cornice: true, corniceMat: trim, hp: b.hp, points: Math.round(b.points * 0.55), debrisColors: debris }, h1 >= 28 ? 3 : 2);
@@ -437,7 +498,39 @@ export class MapManager {
       }
     }
     (bp.props.billboards || []).forEach(([x, z, rot, col, y]) => {
-      const m = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(16, 7.5, 0.6)), this._trackMat(new THREE.MeshBasicMaterial({ color: col }))); m.position.set(x, y, z); m.rotation.y = rot; this.mapGroup.add(m);
+      const boardY = Math.max(11, Math.min(26, y || 16));
+      const frameW = 16.8, frameH = 8.2;
+      const legH = Math.max(2, boardY - frameH * 0.5 + 0.25);
+      const legOffX = frameW * 0.34;
+      const grp = new THREE.Group();
+      grp.position.set(x, 0, z); grp.rotation.y = rot || 0;
+      const steelMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.72 }));
+      const footMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9, metalness: 0.1 }));
+      const screenMat = this._trackMat(new THREE.MeshBasicMaterial({ color: col }));
+      const trimMat = this._trackMat(new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+      [-legOffX, legOffX].forEach((lx) => {
+        const foot = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(2.0, 0.9, 2.0)), footMat);
+        foot.position.set(lx, 0.45, 0); foot.receiveShadow = true; grp.add(foot);
+        const leg = new THREE.Mesh(this._trackGeo(new THREE.CylinderGeometry(0.42, 0.54, legH, 8)), steelMat);
+        leg.position.set(lx, legH * 0.5, 0); leg.castShadow = true; grp.add(leg);
+      });
+      const brace = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(legOffX * 2 + 0.4, 0.45, 0.45)), steelMat);
+      brace.position.set(0, legH * 0.52, 0); grp.add(brace);
+      const frame = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(frameW, frameH, 0.95)), steelMat);
+      frame.position.set(0, boardY, 0); frame.castShadow = true; grp.add(frame);
+      const panelF = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(frameW - 1.1, frameH - 1.1, 0.18)), screenMat);
+      panelF.position.set(0, boardY, 0.48); grp.add(panelF);
+      const panelB = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(frameW - 1.1, frameH - 1.1, 0.18)), screenMat);
+      panelB.position.set(0, boardY, -0.48); grp.add(panelB);
+      const catwalk = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(frameW + 0.5, 0.28, 1.85)), steelMat);
+      catwalk.position.set(0, boardY - frameH * 0.5 - 0.12, 0.45); grp.add(catwalk);
+      [-4.6, 0, 4.6].forEach((tx) => {
+        const arm = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(0.18, 0.18, 1.2)), steelMat);
+        arm.position.set(tx, boardY + frameH * 0.5 + 0.22, 0.72); grp.add(arm);
+        const lamp = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(1.1, 0.14, 0.28)), trimMat);
+        lamp.position.set(tx, boardY + frameH * 0.5 + 0.22, 1.28); grp.add(lamp);
+      });
+      this.mapGroup.add(grp);
     });
     (bp.props.tanks || []).forEach(([x, z, r, h, col, exp, y]) => {
       this._addCyl({ prefix: 'tank', x, y: (y || 0) + h * 0.5, z, rTop: r, rBot: r, h, material: this._trackMat(new THREE.MeshStandardMaterial({ color: col })), explosive: exp, hp: 45, points: 220 });
@@ -533,7 +626,29 @@ export class MapManager {
         this._addStatic(this._trackGeo(new THREE.BoxGeometry(r.w, 0.25, r.d)), this._trackMat(new THREE.MeshStandardMaterial({ color: r.kind === 'beach' ? 0xf5deb3 : r.kind === 'concrete' ? 0x64748b : bp.palette.plaza, roughness: 0.9 })), r.x, r.y, r.z);
       }
     });
-    const roadMat = this._trackMat(new THREE.MeshStandardMaterial({ color: bp.palette.road, roughness: 0.86 }));
+    const roadBaseColor = new THREE.Color(bp.palette.road);
+    if (bp.isNight) roadBaseColor.lerp(new THREE.Color(0x64748b), 0.48);
+    const roadMat = this._trackMat(new THREE.MeshStandardMaterial({
+      color: roadBaseColor,
+      emissive: bp.isNight ? 0x243247 : 0x0f172a,
+      emissiveIntensity: bp.isNight ? 0.55 : 0.08,
+      roughness: 0.72,
+      metalness: 0.14,
+    }));
+    const stripeMat = this._trackMat(new THREE.MeshBasicMaterial({
+      color: bp.palette.stripe || 0xfacc15,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    }));
+    const edgeLineMat = this._trackMat(new THREE.MeshBasicMaterial({
+      color: 0xe2e8f0, transparent: true, opacity: 0.85,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    }));
+    const curbMat = this._trackMat(new THREE.MeshStandardMaterial({
+      color: bp.isNight ? 0x64748b : 0x94a3b8,
+      emissive: bp.isNight ? 0x1e293b : 0x000000,
+      emissiveIntensity: bp.isNight ? 0.35 : 0,
+      roughness: 0.84,
+    }));
     const railMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, roughness: 0.4 }));
     bp.roads.forEach((rd) => {
       const dx = rd.x2 - rd.x1, dz = rd.z2 - rd.z1, len = Math.hypot(dx, dz), alongX = Math.abs(dx) >= Math.abs(dz);
@@ -541,29 +656,49 @@ export class MapManager {
         this._addStatic(this._trackGeo(new THREE.BoxGeometry(alongX ? len : rd.w, 0.9, alongX ? rd.w : len)), railMat, (rd.x1 + rd.x2) * 0.5, rd.y ?? 0.09, (rd.z1 + rd.z2) * 0.5);
         return;
       }
+      const ry = Math.max(0.14, rd.y ?? 0.14);
       const segs = Math.max(1, Math.min(8, Math.round(len / 68)));
       const segLen = len / segs;
       for (let i = 0; i < segs; i++) {
         const f = (i + 0.5) / segs;
-        const sx = rd.x1 + dx * f;
-        const sz = rd.z1 + dz * f;
-        const sy = rd.y ?? 0.09;
-        const w = alongX ? segLen - 0.1 : rd.w;
-        const d = alongX ? rd.w : segLen - 0.1;
-        const mesh = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(w, 0.18, d)), roadMat);
-        mesh.position.set(sx, sy, sz);
+        const sx = rd.x1 + dx * f, sz = rd.z1 + dz * f;
+        const w = alongX ? segLen - 0.08 : rd.w;
+        const d = alongX ? rd.w : segLen - 0.08;
+        const mesh = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(w, 0.22, d)), roadMat);
+        mesh.position.set(sx, ry, sz);
         mesh.receiveShadow = true;
         this.mapGroup.add(mesh);
         const rid = this._nextId('rd');
         this.physicsWorld.registerStructure({
           id: rid, mesh, type: 'road',
-          size: { x: w, y: 0.4, z: d },
-          position: { x: sx, y: sy, z: sz },
-          hp: 95, impulseThreshold: 999,
-          debrisColors: [0x27272a, 0x3f3f46, 0xfacc15],
-          debrisCount: 6, points: 45,
+          size: { x: w, y: 0.4, z: d }, position: { x: sx, y: ry, z: sz },
+          hp: 95, impulseThreshold: 999, debrisColors: [0x27272a, 0x3f3f46, 0xfacc15], debrisCount: 6, points: 45,
         });
       }
+      const rcx = (rd.x1 + rd.x2) * 0.5, rcz = (rd.z1 + rd.z2) * 0.5;
+      const edgeOff = rd.w * 0.5 - 0.52;
+      const curbOff = rd.w * 0.5 + 0.58;
+      [-1, 1].forEach((side) => {
+        const edge = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(alongX ? len : 0.28, 0.05, alongX ? 0.28 : len)), edgeLineMat);
+        edge.position.set(alongX ? rcx : rcx + side * edgeOff, ry + 0.14, alongX ? rcz + side * edgeOff : rcz);
+        this.mapGroup.add(edge);
+        const curb = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(alongX ? len : 1.05, 0.26, alongX ? 1.05 : len)), curbMat);
+        curb.position.set(alongX ? rcx : rcx + side * curbOff, ry + 0.06, alongX ? rcz + side * curbOff : rcz);
+        curb.receiveShadow = true; this.mapGroup.add(curb);
+      });
+      const dashLen = 4.4, dashStep = 10.0;
+      const dashCount = Math.max(1, Math.floor((len - 4) / dashStep));
+      const dashGeo = this._trackGeo(new THREE.BoxGeometry(alongX ? dashLen : 0.38, 0.05, alongX ? 0.38 : dashLen));
+      const dashes = new THREE.InstancedMesh(dashGeo, stripeMat, dashCount);
+      const dummy = new THREE.Object3D();
+      for (let k = 0; k < dashCount; k++) {
+        const dist = (k + 0.5) / dashCount;
+        dummy.position.set(rd.x1 + dx * dist, ry + 0.145, rd.z1 + dz * dist);
+        dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+        dashes.setMatrixAt(k, dummy.matrix);
+      }
+      dashes.instanceMatrix.needsUpdate = true;
+      this.mapGroup.add(dashes);
     });
     bp.bridges.forEach((br) => this._buildBridge(br));
     bp.landmarks.forEach((lm) => this._buildLandmark(lm, bp.palette, bp.isNight));
@@ -612,10 +747,34 @@ export class MapManager {
     }
     if (origin && radius > 0 && v.body) { const p = v.group.position, dx = p.x - origin.x, dz = p.z - origin.z, dist = Math.hypot(dx, dz) || 1; v.body.velocity.set((dx / dist) * force, Math.max(8, force * 0.6), (dz / dist) * force); }
   }
-  damageVehiclesInRadius(origin, radius, force = 42, onVehicleDestroyed) {
+  damageVehiclesInRadius(origin, radius, force = 42, onVehicleDestroyed, damageType = 'blast') {
     for (let i = 0; i < this.vehicles.length; i++) {
       const v = this.vehicles[i]; if (v.destroyed) continue;
-      if (v.group.position.distanceTo(origin) <= radius) { this._detachVehicle(v, origin, radius, force); if (force >= 35 && v.group.position.distanceTo(origin) <= radius * 0.65) this._destroyVehicle(v, onVehicleDestroyed); }
+      const dist = v.group.position.distanceTo(origin);
+      if (dist > radius) continue;
+      if (damageType === 'melt') {
+        v.meltAmount = Math.min(1, (v.meltAmount || 0) + Math.max(0.06, force * 0.012));
+        v.group.scale.y = Math.max(0.32, 1 - v.meltAmount * 0.68);
+        v.group.scale.x = 1 + v.meltAmount * 0.24;
+        v.group.scale.z = 1 + v.meltAmount * 0.18;
+        v.group.traverse((child) => {
+          if (child.isMesh && child.material && child.material.color) {
+            child.material = child.material.clone();
+            child.material.color.lerp(new THREE.Color(0x27120a), 0.35);
+            if (child.material.emissive) {
+              child.material.emissive.setHex(0xff5a1f);
+              child.material.emissiveIntensity = Math.min(1.6, v.meltAmount * 1.6);
+            }
+          }
+        });
+        if (Math.random() < 0.65) {
+          this.physicsWorld.spawnParticles(v.group.position.x, v.group.position.y + 0.8, v.group.position.z, 2, { color: 0xff5a1f, altColor: 0xfef08a, speed: 5, size: 0.9, maxLife: 0.5, gravity: 4 });
+        }
+        if (v.meltAmount >= 1) this._destroyVehicle(v, onVehicleDestroyed);
+        continue;
+      }
+      this._detachVehicle(v, origin, radius, force);
+      if (force >= 35 && dist <= radius * 0.62) this._destroyVehicle(v, onVehicleDestroyed);
     }
   }
   _destroyVehicle(v, onVehicleDestroyed) { if (v.destroyed) return; v.destroyed = true; v.group.visible = false; if (v.body) { this.physicsWorld.world.removeBody(v.body); v.body = null; } if (onVehicleDestroyed) onVehicleDestroyed(v); }
