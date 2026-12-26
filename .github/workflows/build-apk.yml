@@ -37,13 +37,14 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            mkdir -p ~/.android
-            echo "$KEYSTORE_B64" | base64 --decode > ~/.android/debug.keystore
-            echo "Restored persistent signing keystore."
-          else
-            echo "::warning::ANDROID_DEBUG_KEYSTORE_B64 secret not set; falling back to ephemeral debug keystore."
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::ANDROID_DEBUG_KEYSTORE_B64 secret is missing!"
+            exit 1
           fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n' | base64 --decode > "$GITHUB_WORKSPACE/debug.keystore"
+          cp "$GITHUB_WORKSPACE/debug.keystore" "$HOME/.android/debug.keystore"
+          keytool -list -v -keystore "$GITHUB_WORKSPACE/debug.keystore" -storepass android -alias androiddebugkey | grep "SHA256:"
 
       - name: Cache Gradle packages
         uses: actions/cache@v4
@@ -160,6 +161,20 @@ jobs:
 
       - name: Grant execute permission to gradlew
         run: chmod +x android/gradlew
+
+      - name: Pin persistent debug signingConfig in Gradle
+        run: |
+          node -e '
+            const fs = require("fs");
+            const p = "android/app/build.gradle";
+            let g = fs.readFileSync(p, "utf8");
+            if (!g.includes("debug.keystore")) {
+              const block = "\n    signingConfigs {\n        debug {\n            storeFile file(\"$GITHUB_WORKSPACE/debug.keystore\")\n            storePassword \"android\"\n            keyAlias \"androiddebugkey\"\n            keyPassword \"android\"\n        }\n    }\n";
+              g = g.replace(/android\s*\{/, "android {" + block);
+              fs.writeFileSync(p, g, "utf8");
+            }
+          '
+          grep -n -A 7 "signingConfigs" android/app/build.gradle
 
       - name: Build Debug APK
         working-directory: android
