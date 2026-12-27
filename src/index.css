@@ -436,3 +436,11 @@ html, body, #root, .game-root, .game-canvas {
     font-size: 11px !important;
   }
 }
+
+/* MULTI-TOUCH ISOLATION */
+button, .fps-joystick, .fps-action-btn, .fps-look-zone, .weapon-btn, .hud-btn, canvas {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}

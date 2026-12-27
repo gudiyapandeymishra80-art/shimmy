@@ -12,7 +12,7 @@ export class FirstPersonController {
     this.jetVelocity = options.jetVelocity ?? 22;
     this.gravity = options.gravity ?? 28;
     this.lookSensitivity = options.lookSensitivity ?? 0.0045;
-    this.bounds = options.bounds ?? 370;
+    this.bounds = options.bounds ?? 510;
     this.fpsFov = options.fpsFov ?? 68;
     this.savedFov = camera.fov;
 

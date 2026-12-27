@@ -1,3 +1,4 @@
+import { buildVehicleModel } from './VehicleModels.js';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { getMapBlueprint } from './maps/index.js';
@@ -551,7 +552,9 @@ export class MapManager {
       const cargo = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(3.6, 3.4, 6.4)), this._trackMat(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 }))); cargo.position.set(0, 2.2, -1.6);
       group.add(cab, cargo); [-1.7, 1.7].forEach((wx) => [-3.2, 0.2, 3.2].forEach((wz) => { const w = new THREE.Mesh(a.wheelGeo, a.tireMat); w.position.set(wx, 0.6, wz); group.add(w); }));
     } else {
-      const col = kind === 'police' ? 0xf8fafc : [0xef4444, 0x3b82f6, 0xeab308, 0x10b981, 0x64748b][Math.floor(Math.random() * 5)];
+      const kinds = ['coupe', 'sedan', 'police', 'suv', 'truck'];
+      const vKind = kind === 'heli' ? 'heli' : (kind === 'police' ? 'police' : kind === 'truck' ? 'truck' : kinds[Math.floor(Math.random() * 4)]);
+      const col = vKind === 'coupe' ? 0xef4444 : vKind === 'sedan' ? 0x38bdf8 : vKind === 'suv' ? 0x6b7264 : 0xf8fafc;
       const ch = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(2.8, 1.2, 5.8)), this._trackMat(new THREE.MeshStandardMaterial({ color: col, metalness: 0.45, roughness: 0.35 }))); ch.position.y = 1.0;
       const cab = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(2.4, 1.0, 3.0)), a.glassMat); cab.position.set(0, 1.95, -0.2);
       group.add(ch, cab); [-1.4, 1.4].forEach((wx) => [-1.8, 1.8].forEach((wz) => { const w = new THREE.Mesh(a.wheelGeo, a.tireMat); w.position.set(wx, 0.6, wz); group.add(w); }));
@@ -693,8 +696,8 @@ export class MapManager {
     if (Math.abs(throttle) > 0.05) { const target = throttle > 0 ? throttle * maxSpeed : throttle * maxSpeed * 0.5, rate = Math.sign(target) !== Math.sign(speed) && Math.abs(speed) > 1 ? accel * 1.9 : accel; speed = speed < target ? Math.min(target, speed + rate * cDt) : Math.max(target, speed - rate * cDt); }
     else { const drag = 26 * cDt; speed = Math.abs(speed) <= drag ? 0 : speed - Math.sign(speed) * drag; }
     if (Math.abs(steer) > 0.04 && Math.abs(speed) > 0.6) v.driveHeading = (v.driveHeading || 0) - steer * (v.kind === 'truck' ? 1.55 : 2.25) * Math.min(1, Math.abs(speed) / 14) * (speed >= 0 ? 1 : -1) * cDt;
-    v.group.position.x = THREE.MathUtils.clamp(v.group.position.x + Math.sin(v.driveHeading) * speed * cDt, -370, 370);
-    v.group.position.z = THREE.MathUtils.clamp(v.group.position.z + Math.cos(v.driveHeading) * speed * cDt, -370, 370);
+    v.group.position.x = THREE.MathUtils.clamp(v.group.position.x + Math.sin(v.driveHeading) * speed * cDt, -510, 510);
+    v.group.position.z = THREE.MathUtils.clamp(v.group.position.z + Math.cos(v.driveHeading) * speed * cDt, -510, 510);
     v.driveSpeed = speed; this._resolveVehicleBuildingCollision(v); v.group.position.y = this._getSurfaceElevation(v.group.position.x, v.group.position.z, 0.22); v.group.rotation.set(0, v.driveHeading, 0);
     if (Math.abs(speed) > 8) this.damageTreesInRadius(v.group.position, 5.5, Math.abs(speed));
     if (boost && Math.abs(speed) > 12 && Math.random() < 0.35) {

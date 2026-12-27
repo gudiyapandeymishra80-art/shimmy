@@ -1,3 +1,4 @@
+import { VoxelDestructionSystem } from './VoxelDestruction.js';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 
@@ -11,6 +12,7 @@ const COLLISION_GROUP_DEBRIS = 4;
 
 export class PhysicsWorld {
   constructor(scene, options = {}) {
+    this.voxelSystem = new VoxelDestructionSystem(scene, this);
     this.scene = scene;
     this.maxDebris = options.maxDebris ?? 150;
     this.maxParticles = options.maxParticles ?? 320;
@@ -323,6 +325,23 @@ export class PhysicsWorld {
   }
 
   damageStructure(structure, damage, origin, force = 40, damageType = 'blast') {
+    if (origin && structure && structure.type !== 'road' && structure.type !== 'bridge' && !structure.destroyed && this.voxelSystem) {
+      const carveR = Math.max(3.2, Math.min(16, 2.8 + force * 0.095));
+      const res = this.voxelSystem.carveSphere(structure, origin, carveR, force, damageType);
+      if (res && res.carved > 0) {
+        structure.hp = Math.max(0, Math.round(structure.maxHp * res.remaining));
+        if (damageType === 'melt') this.spawnParticles(origin.x, origin.y, origin.z, 4, { color: 0xff5a1f, altColor: 0xfef08a, speed: 6, size: 1.0, maxLife: 0.65, gravity: 4 });
+        if (res.remaining <= 0.04) {
+          structure.destroyed = true;
+          this.destroyedCount = (this.destroyedCount || 0) + 1;
+          this.score = (this.score || 0) + (structure.points || 120);
+        } else {
+          this.score = (this.score || 0) + Math.min(45, res.carved * 3);
+        }
+        if (this.onScoreChange) this.onScoreChange(this.getDestructionStats());
+        return;
+      }
+    }
     const _isBld = structure && (structure.type === 'building' || structure.type === 'landmark' || !structure.type);
     if (_isBld && damage > 0 && structure.maxHp && force < 145) damage = Math.min(damage, structure.maxHp * 0.45);
     // Localized impact cap: prevent single blast from vaporizing entire buildings
@@ -626,6 +645,7 @@ export class PhysicsWorld {
   }
 
   clearStructures() {
+    this.voxelSystem?.clear();
     this.pendingCollapses.length = 0;
     this.pendingExplosions.length = 0;
     for (const s of this.structures.values()) if (!s.destroyed) this.world.removeBody(s.body);
@@ -655,6 +675,7 @@ export class PhysicsWorld {
   }
 
   dispose() {
+    this.voxelSystem?.dispose();
     this.clearStructures();
     this.world.removeBody(this.groundBody);
     this.scene.remove(this.debrisMesh);
