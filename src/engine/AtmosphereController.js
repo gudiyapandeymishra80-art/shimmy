@@ -93,7 +93,7 @@ export class AtmosphereController {
     this.scene = scene;
     this.renderer = renderer;
     this.hour = options.initialHour ?? 16.5;
-    this.hazeAmount = options.haze ?? 0.62;
+    this.hazeAmount = options.haze ?? 0.84;
     this.godrayAmount = options.godrays ?? 0.88;
     this.contrast = options.contrast ?? 1.24;
     this.autoCycle = false;
@@ -296,7 +296,7 @@ export class AtmosphereController {
 
     if (this.scene.background && this.scene.background.isColor) this.scene.background.copy(this._bgCol); else this.scene.background = this._bgCol;
     this.fog.color.copy(this._fogCol);
-    this.fog.density = THREE.MathUtils.lerp(a.hazeBase, b.hazeBase, t) * (0.34 + this.hazeAmount * 1.6);
+    this.fog.density = THREE.MathUtils.lerp(a.hazeBase, b.hazeBase, t) * (0.48 + this.hazeAmount * 2.25);
 
     const sunAngle = ((this.hour - 6) / 12) * Math.PI;
     const isDay = this.hour >= 5.5 && this.hour <= 19.2;

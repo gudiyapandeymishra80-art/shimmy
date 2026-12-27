@@ -1,3 +1,4 @@
+import { buildDiverseWorld } from "./WorldDecor.js";
 import { buildVehicleModel } from './VehicleModels.js';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
@@ -674,6 +675,7 @@ export class MapManager {
     this._buildBoundaries(bp.boundaries);
     this._buildInstancedProps(bp);
     this._buildDenseSkyline(preset.id);
+    buildDiverseWorld(bp, this.mapGroup, (g)=>this._trackGeo(g), (m)=>this._trackMat(m), this._getSharedVehicleAssets());
     bp.traffic.forEach((tr) => { for (let i = 0; i < tr.count; i++) this._spawnVehicle(tr.kind, { x: tr.x1, y: tr.y, z: tr.z1 }, { x: tr.x2, y: tr.y, z: tr.z2 }, tr.speed, (i + 0.25) / tr.count); });
     return preset;
   }
