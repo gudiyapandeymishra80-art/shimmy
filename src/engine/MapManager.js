@@ -647,6 +647,7 @@ export class MapManager {
     this._buildBoundaries(bp.boundaries);
     this._buildInstancedProps(bp);
     this._buildDenseSkyline(preset.id);
+    this._addNightStreetGlow(bp);
     buildDiverseWorld(bp, this.mapGroup, (g)=>this._trackGeo(g), (m)=>this._trackMat(m), this._getSharedVehicleAssets());
     bp.traffic.forEach((tr) => { for (let i = 0; i < tr.count; i++) this._spawnVehicle(tr.kind, { x: tr.x1, y: tr.y, z: tr.z1 }, { x: tr.x2, y: tr.y, z: tr.z2 }, tr.speed, (i + 0.25) / tr.count); });
     return preset;
@@ -837,4 +838,74 @@ export class MapManager {
     if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
     this.mapGroup.add(inst);
   }
+  _addNightStreetGlow(bp) {
+    // 1) Procedural soft radial amber pool texture
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const g = c.getContext('2d');
+    const rg = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+    rg.addColorStop(0, 'rgba(255, 208, 128, 0.72)');
+    rg.addColorStop(0.42, 'rgba(255, 168, 76, 0.28)');
+    rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+    const poolTex = new THREE.CanvasTexture(c);
+    poolTex.needsUpdate = true;
+
+    const lamps = bp.props?.lamps || [];
+    if (lamps.length) {
+      const poolGeo = this._trackGeo(new THREE.PlaneGeometry(18, 18));
+      poolGeo.rotateX(-Math.PI / 2);
+      const poolMat = this._trackMat(new THREE.MeshBasicMaterial({
+        map: poolTex, transparent: true, opacity: bp.isNight ? 0.72 : 0.22,
+        depthWrite: false, blending: THREE.AdditiveBlending,
+        polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+      }));
+      const pools = new THREE.InstancedMesh(poolGeo, poolMat, lamps.length);
+      const d = new THREE.Object3D();
+      lamps.forEach(([lx, lz, ly], i) => {
+        d.position.set(lx, (ly || 0) + 0.3, lz);
+        d.rotation.set(0, 0, 0);
+        d.scale.set(1, 1, 1);
+        d.updateMatrix();
+        pools.setMatrixAt(i, d.matrix);
+      });
+      pools.instanceMatrix.needsUpdate = true;
+      this.mapGroup.add(pools);
+    }
+
+    // 2) Zebra crosswalk stripes at main avenue intersections
+    const xMat = this._trackMat(new THREE.MeshBasicMaterial({
+      color: 0xe2e8f0, transparent: true, opacity: bp.isNight ? 0.78 : 0.85,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    }));
+    const coords = [-120, -60, 0, 60, 120];
+    const barGeo = this._trackGeo(new THREE.BoxGeometry(0.9, 0.05, 3.2));
+    const bars = new THREE.InstancedMesh(barGeo, xMat, coords.length * coords.length * 8);
+    const d2 = new THREE.Object3D();
+    let idx = 0;
+    for (const ix of coords) {
+      for (const iz of coords) {
+        for (let b = -3; b <= 4; b++) {
+          d2.position.set(ix + b * 1.45 - 0.7, 0.29, iz + 7.2);
+          d2.rotation.set(0, 0, 0);
+          d2.updateMatrix();
+          bars.setMatrixAt(idx++, d2.matrix);
+        }
+      }
+    }
+    bars.count = idx;
+    bars.instanceMatrix.needsUpdate = true;
+    this.mapGroup.add(bars);
+
+    // 3) Subtle red aviation beacons atop tall skyscrapers
+    const bMat = this._trackMat(new THREE.MeshBasicMaterial({ color: 0xff3b3b }));
+    const bGeo = this._trackGeo(new THREE.SphereGeometry(0.85, 8, 8));
+    (bp.buildings || []).forEach((b) => {
+      if ((b.h || 0) >= 58 || b.spire) {
+        const beacon = new THREE.Mesh(bGeo, bMat);
+        beacon.position.set(b.x, (b.h || 60) + (b.spire ? 9 : 1.8), b.z);
+        this.mapGroup.add(beacon);
+      }
+    });
+  }
+
 }
