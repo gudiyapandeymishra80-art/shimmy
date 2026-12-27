@@ -7,9 +7,9 @@ const SKY_KEYS = [
   { h: 9,    bg: 0x9aa6b2, fog: 0xc3ccd4, sun: 0xfff4e0, rim: 0x9fb2c4, hemiSky: 0xd0d8e0, hemiGnd: 0x2f3b28, ray: 0.48, sunI: 1.7, hemiI: 0.46, hazeBase: 0.0022, cloud: 0xe8edf2, cloudEm: 0xd5dce3, moonOp: 0.0, sunOp: 0.85 },
   { h: 12,   bg: 0x8fa0b0, fog: 0xbec8d1, sun: 0xfffaf0, rim: 0xb0c0cf, hemiSky: 0xd5dde6, hemiGnd: 0x33402c, ray: 0.42, sunI: 1.85, hemiI: 0.48, hazeBase: 0.0020, cloud: 0xf0f4f8, cloudEm: 0xdbe2e8, moonOp: 0.0, sunOp: 0.85 },
   { h: 16,   bg: 0x969fa8, fog: 0xc4cbd1, sun: 0xffe7c8, rim: 0xd9c2a3, hemiSky: 0xd2d8de, hemiGnd: 0x353c2c, ray: 0.65, sunI: 1.65, hemiI: 0.44, hazeBase: 0.0023, cloud: 0xeae6e0, cloudEm: 0xd9d2c7, moonOp: 0.0, sunOp: 0.92 },
-  { h: 18,   bg: 0xd46744, fog: 0xe6956a, sun: 0xff9452, rim: 0xf97316, hemiSky: 0xffb388, hemiGnd: 0x32222c, ray: 1.0,  sunI: 1.85, hemiI: 0.36, hazeBase: 0.0020, cloud: 0xffd6b8, cloudEm: 0xea6d44, moonOp: 0.15, sunOp: 1.0 },
+  { h: 18,   bg: 0x8f3f38, fog: 0xc97458, sun: 0xffa45b, rim: 0xf97316, hemiSky: 0xd98b78, hemiGnd: 0x1a1626, ray: 1.0,  sunI: 1.65, hemiI: 0.32, hazeBase: 0.0020, cloud: 0xffd6b8, cloudEm: 0xea6d44, moonOp: 0.15, sunOp: 1.0 },
   { h: 19.5, bg: 0x262148, fog: 0x3a2f5e, sun: 0xff816b, rim: 0x818cf8, hemiSky: 0x5c4c8a, hemiGnd: 0x161423, ray: 0.36, sunI: 1.15, hemiI: 0.54, hazeBase: 0.0018, cloud: 0x7b638f, cloudEm: 0x2e2144, moonOp: 0.72, sunOp: 0.25 },
-  { h: 21.5, bg: 0x070d1e, fog: 0x0c162c, sun: 0x8fb4ff, rim: 0x3b82f6, hemiSky: 0x24365e, hemiGnd: 0x0a0f1d, ray: 0.24, sunI: 0.74, hemiI: 0.55, hazeBase: 0.0017, cloud: 0x25334d, cloudEm: 0x0b1326, moonOp: 1.0, sunOp: 0.0 },
+  { h: 21.5, bg: 0x070d1e, fog: 0x0c162c, sun: 0x8fb4ff, rim: 0x3b82f6, hemiSky: 0x24365e, hemiGnd: 0x0a0f1d, ray: 0.55, sunI: 0.96, hemiI: 0.38, hazeBase: 0.0017, cloud: 0x25334d, cloudEm: 0x0b1326, moonOp: 1.0, sunOp: 0.0 },
   { h: 24,   bg: 0x050a18, fog: 0x0a1428, sun: 0x8fb4ff, rim: 0x3b82f6, hemiSky: 0x263a66, hemiGnd: 0x0a0f1d, ray: 0.22, sunI: 0.72, hemiI: 0.56, hazeBase: 0.0017, cloud: 0x25334d, cloudEm: 0x0b1326, moonOp: 1.0, sunOp: 0.0 },
 ];
 
@@ -92,10 +92,10 @@ export class AtmosphereController {
   constructor(scene, renderer, options = {}) {
     this.scene = scene;
     this.renderer = renderer;
-    this.hour = options.initialHour ?? 17.3;
-    this.hazeAmount = options.haze ?? 0.9;
+    this.hour = options.initialHour ?? 17.85;
+    this.hazeAmount = options.haze ?? 0.88;
     this.godrayAmount = options.godrays ?? 0.88;
-    this.contrast = options.contrast ?? 1.34;
+    this.contrast = options.contrast ?? 1.38;
     this.autoCycle = false;
     this.cycleSpeed = options.cycleSpeed ?? 0.35;
 
@@ -179,7 +179,7 @@ export class AtmosphereController {
 
     this._rayTex = createRayTexture();
     this._rayMat = new THREE.MeshBasicMaterial({
-      map: this._rayTex, color: 0xffd79e, transparent: true, opacity: 0.3,
+      map: this._rayTex, color: 0xffd79e, transparent: true, opacity: 0.56,
       blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, fog: false,
     });
     this._beamGeo = new THREE.PlaneGeometry(58, 430);

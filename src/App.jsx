@@ -522,7 +522,7 @@ export default function App() {
         <>
           <div
             className="fps-look-zone"
-            onPointerDown={handleLookDown}
+            onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture?.(e.pointerId); handleLookDown(e); }}
             onPointerMove={handleLookMove}
             onPointerUp={handleLookUp}
             onPointerCancel={handleLookUp}
@@ -532,7 +532,7 @@ export default function App() {
           </div>
           <div
             className="fps-joy"
-            onPointerDown={handleJoyDown}
+            onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture?.(e.pointerId); handleJoyDown(e); }}
             onPointerMove={handleJoyMove}
             onPointerUp={handleJoyUp}
             onPointerCancel={handleJoyUp}
@@ -556,6 +556,7 @@ export default function App() {
               <button
                 type="button"
                 className={`fps-mini-btn ${sprintOn ? 'is-active' : ''}`}
+                onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture?.(e.pointerId); }}
                 onClick={() => {
                   const next = !sprintOn;
                   setSprintOn(next);
@@ -580,6 +581,7 @@ export default function App() {
               className="fps-fire-btn"
               onPointerDown={(e) => {
                 e.stopPropagation();
+                e.currentTarget.setPointerCapture?.(e.pointerId);
                 fireFromCrosshair();
               }}
             >
