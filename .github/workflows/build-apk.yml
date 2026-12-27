@@ -42,9 +42,11 @@ jobs:
             exit 1
           fi
           mkdir -p "$HOME/.android"
-          printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n' | base64 --decode > "$GITHUB_WORKSPACE/debug.keystore"
-          cp "$GITHUB_WORKSPACE/debug.keystore" "$HOME/.android/debug.keystore"
-          keytool -list -v -keystore "$GITHUB_WORKSPACE/debug.keystore" -storepass android -alias androiddebugkey | grep "SHA256:"
+          printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n' | base64 --decode > "${rootDir}/../debug.keystore"
+          mkdir -p "$HOME/.config/.android"
+          cp "${rootDir}/../debug.keystore" "$HOME/.android/debug.keystore"
+          cp "${rootDir}/../debug.keystore" "$HOME/.config/.android/debug.keystore"
+          keytool -list -v -keystore "${rootDir}/../debug.keystore" -storepass android -alias androiddebugkey | grep "SHA256:"
 
       - name: Cache Gradle packages
         uses: actions/cache@v4
@@ -169,7 +171,7 @@ jobs:
             const p = "android/app/build.gradle";
             let g = fs.readFileSync(p, "utf8");
             if (!g.includes("debug.keystore")) {
-              const block = "\n    signingConfigs {\n        debug {\n            storeFile file(\"$GITHUB_WORKSPACE/debug.keystore\")\n            storePassword \"android\"\n            keyAlias \"androiddebugkey\"\n            keyPassword \"android\"\n        }\n    }\n";
+              const block = "\n    signingConfigs {\n        debug {\n            storeFile file(\"${rootDir}/../debug.keystore\")\n            storePassword \"android\"\n            keyAlias \"androiddebugkey\"\n            keyPassword \"android\"\n        }\n    }\n";
               g = g.replace(/android\s*\{/, "android {" + block);
               fs.writeFileSync(p, g, "utf8");
             }
