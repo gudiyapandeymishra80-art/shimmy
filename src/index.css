@@ -438,9 +438,14 @@ html, body, #root, .game-root, .game-canvas {
 }
 
 /* MULTI-TOUCH ISOLATION */
-button, .fps-joystick, .fps-action-btn, .fps-look-zone, .weapon-btn, .hud-btn, canvas {
+.fps-joystick, .fps-action-btn, .fps-look-zone, .hud-btn, canvas {
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+
+/* WEAPON DOCK SCROLL */
+.weapon-dock, .weapon-dock button, .weapon-btn, [class*="weapon"] {
+  touch-action: pan-x !important;
 }

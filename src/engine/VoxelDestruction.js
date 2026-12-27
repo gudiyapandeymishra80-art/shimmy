@@ -46,12 +46,20 @@ export class VoxelDestructionSystem {
     const palette = s.debrisColors?.length ? s.debrisColors : [0x64748b, 0x475569, 0x94a3b8];
 
     // Hollow thick outer shell for large slices so interiors look deep and believable
+    const isCyl = s.shapeType === 'cylinder' || s.mesh?.geometry?.type === 'CylinderGeometry';
     const hollow = nx >= 6 && ny >= 6 && nz >= 6;
     for (let z = 0; z < nz; z++) {
       for (let y = 0; y < ny; y++) {
         for (let x = 0; x < nx; x++) {
           const id = this._idx(x, y, z, nx, ny);
-          const isEdge = x === 0 || x === nx - 1 || y === 0 || y === ny - 1 || z === 0 || z === nz - 1;
+          if (isCyl) {
+            const dx = ((x + 0.5) / nx - 0.5) * 2;
+            const dz = ((z + 0.5) / nz - 0.5) * 2;
+            if (dx * dx + dz * dz > 1.02) { alive[id] = 0; continue; }
+          }
+          const isEdge = isCyl
+            ? (y === 0 || y === ny - 1 || (((x + 0.5) / nx - 0.5) * 2) ** 2 + (((z + 0.5) / nz - 0.5) * 2) ** 2 > 0.52)
+            : (x === 0 || x === nx - 1 || y === 0 || y === ny - 1 || z === 0 || z === nz - 1);
           if (hollow && !isEdge) {
             // Leave thin interior floors every 2 voxel rows
             alive[id] = (y % 2 === 0) ? 1 : 0;
@@ -83,6 +91,9 @@ export class VoxelDestructionSystem {
     this.scene.add(inst);
     this._rebuildInstances(record);
     record.initialCount = record.aliveCount;
+    let baseC = 0;
+    for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) if (alive[this._idx(x, 0, z, nx, ny)]) baseC++;
+    record.initialBase = Math.max(1, baseC);
     this.voxelized.set(s.id, record);
     return record;
   }
@@ -223,7 +234,14 @@ export class VoxelDestructionSystem {
     }
 
     this._rebuildInstances(rec);
-    const remaining = rec.aliveCount / Math.max(1, rec.initialCount);
+    let curBase = 0;
+    for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) if (alive[this._idx(x, 0, z, nx, ny)]) curBase++;
+    const baseRatio = curBase / Math.max(1, rec.initialBase || 1);
+    let remaining = rec.aliveCount / Math.max(1, rec.initialCount);
+    if (baseRatio < 0.55 || remaining < 0.45) {
+      dropped += this.dropAllVoxels(structure, origin, Math.max(16, force * 0.55));
+      return { carved: carved + dropped, remaining: 0 };
+    }
     if (rec.aliveCount === 0) {
       this.scene.remove(rec.inst);
       rec.inst.dispose();
