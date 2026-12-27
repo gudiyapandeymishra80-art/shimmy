@@ -585,9 +585,15 @@ export class MapManager {
     });
     const roadCol = new THREE.Color(bp.palette.road);
     if (bp.isNight) roadCol.lerp(new THREE.Color(0x64748b), 0.5);
+    const _wa = this._procTex?.getWetAsphaltSet?.();
     const roadMat = this._trackMat(new THREE.MeshStandardMaterial({
-      color: roadCol, emissive: bp.isNight ? 0x263449 : 0x0f172a,
-      emissiveIntensity: bp.isNight ? 0.58 : 0.08, roughness: 0.72, metalness: 0.14,
+      color: bp.isNight ? 0x94a3b8 : roadCol,
+      map: _wa?.map || null,
+      roughnessMap: _wa?.roughnessMap || null,
+      emissive: bp.isNight ? 0x162233 : 0x0f172a,
+      emissiveIntensity: bp.isNight ? 0.36 : 0.06,
+      roughness: _wa ? 0.92 : 0.72,
+      metalness: bp.isNight ? 0.42 : 0.14,
     }));
     const stripeMat = this._trackMat(new THREE.MeshBasicMaterial({
       color: bp.palette.stripe || 0xfacc15, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
@@ -595,9 +601,13 @@ export class MapManager {
     const edgeMat = this._trackMat(new THREE.MeshBasicMaterial({
       color: 0xe2e8f0, transparent: true, opacity: 0.88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
     }));
+    const _swTex = this._procTex?.getSidewalkTileTex?.();
     const curbMat = this._trackMat(new THREE.MeshStandardMaterial({
-      color: bp.isNight ? 0x64748b : 0x94a3b8, emissive: bp.isNight ? 0x1e293b : 0x000000,
-      emissiveIntensity: bp.isNight ? 0.35 : 0, roughness: 0.84,
+      color: bp.isNight ? 0x94a3b8 : 0xcbd5e1,
+      map: _swTex || null,
+      emissive: bp.isNight ? 0x131e2d : 0x000000,
+      emissiveIntensity: bp.isNight ? 0.25 : 0,
+      roughness: 0.78, metalness: 0.12,
     }));
     const railMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, roughness: 0.4 }));
     bp.roads.forEach((rd) => {

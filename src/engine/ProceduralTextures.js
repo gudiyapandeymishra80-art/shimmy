@@ -71,6 +71,53 @@ export class ProceduralTextures {
     return set;
   }
 
+  getWetAsphaltSet() {
+    const key = 'wet_asphalt';
+    if (this.cache.has(key)) return this.cache.get(key);
+    const sz = 512, rand = mulberry32(8191);
+    const cC = document.createElement('canvas'); cC.width = cC.height = sz;
+    const rC = document.createElement('canvas'); rC.width = rC.height = sz;
+    const cx = cC.getContext('2d'), rx = rC.getContext('2d');
+    cx.fillStyle = '#192230'; cx.fillRect(0, 0, sz, sz);
+    rx.fillStyle = 'rgb(165,165,165)'; rx.fillRect(0, 0, sz, sz);
+    // Fine asphalt aggregate grain
+    for (let i = 0; i < 6500; i++) {
+      const x = rand() * sz, y = rand() * sz, v = 22 + Math.floor(rand() * 28);
+      cx.fillStyle = `rgb(${v},${v + 6},${v + 14})`; cx.fillRect(x, y, 2, 2);
+    }
+    // Dark glossy wet puddle patches (low roughness = specular moon/lamp reflections!)
+    for (let p = 0; p < 18; p++) {
+      const px = rand() * sz, py = rand() * sz, pr = 36 + rand() * 72;
+      const g = rx.createRadialGradient(px, py, 6, px, py, pr);
+      g.addColorStop(0, 'rgb(42,42,42)'); g.addColorStop(0.6, 'rgb(75,75,75)'); g.addColorStop(1, 'rgba(165,165,165,0)');
+      rx.fillStyle = g; rx.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+      const gc = cx.createRadialGradient(px, py, 6, px, py, pr);
+      gc.addColorStop(0, 'rgba(8,14,24,0.42)'); gc.addColorStop(1, 'rgba(8,14,24,0)');
+      cx.fillStyle = gc; cx.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+    }
+    const map = new THREE.CanvasTexture(cC), roughnessMap = new THREE.CanvasTexture(rC);
+    map.colorSpace = THREE.SRGBColorSpace;
+    [map, roughnessMap].forEach((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 3); t.anisotropy = 4; });
+    const set = { map, roughnessMap }; this.cache.set(key, set); return set;
+  }
+
+  getSidewalkTileTex() {
+    const key = 'sidewalk_tile';
+    if (this.cache.has(key)) return this.cache.get(key);
+    const sz = 256, c = document.createElement('canvas'); c.width = c.height = sz;
+    const g = c.getContext('2d');
+    g.fillStyle = '#3c4a5c'; g.fillRect(0, 0, sz, sz);
+    g.strokeStyle = '#1f2937'; g.lineWidth = 3;
+    for (let i = 0; i <= sz; i += 64) {
+      g.beginPath(); g.moveTo(i, 0); g.lineTo(i, sz); g.stroke();
+      g.beginPath(); g.moveTo(0, i); g.lineTo(sz, i); g.stroke();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 14);
+    this.cache.set(key, t); return t;
+  }
+
   dispose() {
     for (const val of this.cache.values()) {
       if (val instanceof THREE.Texture) val.dispose();
