@@ -648,6 +648,7 @@ export class MapManager {
     this._buildInstancedProps(bp);
     this._buildDenseSkyline(preset.id);
     this._addNightStreetGlow(bp);
+    this._addWaterAndSeawalls(bp);
     buildDiverseWorld(bp, this.mapGroup, (g)=>this._trackGeo(g), (m)=>this._trackMat(m), this._getSharedVehicleAssets());
     bp.traffic.forEach((tr) => { for (let i = 0; i < tr.count; i++) this._spawnVehicle(tr.kind, { x: tr.x1, y: tr.y, z: tr.z1 }, { x: tr.x2, y: tr.y, z: tr.z2 }, tr.speed, (i + 0.25) / tr.count); });
     return preset;
@@ -707,6 +708,7 @@ export class MapManager {
   }
   _destroyVehicle(v, onVehicleDestroyed) { if (v.destroyed) return; v.destroyed = true; v.group.visible = false; if (v.body) { this.physicsWorld.world.removeBody(v.body); v.body = null; } if (onVehicleDestroyed) onVehicleDestroyed(v); }
   update(dt, onVehicleDestroyed) {
+    if (this._waterTex) { this._waterTex.offset.y += dt * 0.045; this._waterTex.offset.x += dt * 0.012; }
     this._blinkTime += dt; const flash = Math.floor(this._blinkTime * 6) % 2 === 0;
     if (this.treeRecords.length && this._treeTrunks && this._treeFoliage) {
       let treeDirty = false;
@@ -904,6 +906,92 @@ export class MapManager {
         const beacon = new THREE.Mesh(bGeo, bMat);
         beacon.position.set(b.x, (b.h || 60) + (b.spire ? 9 : 1.8), b.z);
         this.mapGroup.add(beacon);
+      }
+    });
+  }
+
+  _makeWaterTex() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#0c1b2a'; g.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 6) {
+      for (let x = 0; x < 256; x += 18) {
+        const w = 10 + ((x * 7 + y * 13) % 14);
+        const a = 0.08 + ((x * 3 + y * 11) % 10) * 0.018;
+        g.fillStyle = `rgba(186,230,253,${a.toFixed(3)})`;
+        g.fillRect((x + (y % 12)) % 256, y, w, 2);
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(6, 28);
+    t.needsUpdate = true;
+    return t;
+  }
+
+  _addWaterAndSeawalls(bp) {
+    const waters = (bp.terrain || []).filter((t) => t.kind === 'water');
+    if (!waters.length) return;
+    if (!this._waterTex) this._waterTex = this._makeWaterTex();
+
+    const waterMat = this._trackMat(new THREE.MeshStandardMaterial({
+      color: bp.isNight ? 0x0b1f33 : 0x0e7490,
+      map: this._waterTex,
+      bumpMap: this._waterTex,
+      bumpScale: 0.25,
+      emissive: bp.isNight ? 0x081524 : 0x0c4a6e,
+      emissiveIntensity: bp.isNight ? 0.55 : 0.18,
+      roughness: 0.14,
+      metalness: 0.72,
+    }));
+    const wallMat = this._trackMat(new THREE.MeshStandardMaterial({
+      color: bp.isNight ? 0x334155 : 0x94a3b8, roughness: 0.88, metalness: 0.1,
+    }));
+    const capMat = this._trackMat(new THREE.MeshStandardMaterial({
+      color: bp.isNight ? 0x64748b : 0xcbd5e1, roughness: 0.8,
+    }));
+
+    waters.forEach((wt) => {
+      const wMesh = new THREE.Mesh(this._trackGeo(new THREE.PlaneGeometry(wt.w, wt.d)), waterMat);
+      wMesh.rotation.x = -Math.PI / 2;
+      wMesh.position.set(wt.x, (wt.y ?? -0.8) + 0.04, wt.z);
+      wMesh.receiveShadow = true;
+      this.mapGroup.add(wMesh);
+
+      // Concrete seawall embankments lining both sides of the river channel
+      [-1, 1].forEach((side) => {
+        const bx = wt.x + side * (wt.w * 0.5 + 0.8);
+        const wall = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(1.8, 2.2, wt.d)), wallMat);
+        wall.position.set(bx, (wt.y ?? -0.8) + 0.35, wt.z);
+        wall.receiveShadow = true;
+        this.mapGroup.add(wall);
+
+        const cap = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(2.3, 0.28, wt.d)), capMat);
+        cap.position.set(bx, 0.22, wt.z);
+        this.mapGroup.add(cap);
+      });
+    });
+
+    // Upgraded skyscraper crowns + warm glowing rooftop rings on cylinder towers
+    const crownMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.55 }));
+    const glowRingMat = this._trackMat(new THREE.MeshBasicMaterial({ color: bp.isNight ? 0xfef08a : 0xbae6fd }));
+    const spireMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 }));
+    (bp.buildings || []).forEach((b) => {
+      if (b.shape === 'cyl') {
+        const ring = new THREE.Mesh(this._trackGeo(new THREE.TorusGeometry((b.w || 26) * 0.44, 0.42, 8, 24)), glowRingMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(b.x, (b.h || 30) + 0.6, b.z);
+        this.mapGroup.add(ring);
+      } else if ((b.h || 0) >= 62) {
+        const cw = (b.w || 28) * 0.52, cd = (b.d || 28) * 0.52;
+        const crown = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(cw, 4.5, cd)), crownMat);
+        crown.position.set(b.x, b.h + 2.2, b.z);
+        this.mapGroup.add(crown);
+        [-cw * 0.28, cw * 0.28].forEach((ox) => {
+          const sp = new THREE.Mesh(this._trackGeo(new THREE.CylinderGeometry(0.18, 0.45, 11, 6)), spireMat);
+          sp.position.set(b.x + ox, b.h + 9.2, b.z);
+          this.mapGroup.add(sp);
+        });
       }
     });
   }
