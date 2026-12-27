@@ -111,6 +111,8 @@ export class MapManager {
       emissive: new THREE.Color(0xffffff),
       emissiveIntensity: isNight ? 1.15 : 0.42,
       roughnessMap: set.roughnessMap,
+        bumpMap: set.bumpMap,
+        bumpScale: 0.08,
       roughness: 1.0,
       metalness: variant === "glass" ? 0.55 : 0.22,
     }));
