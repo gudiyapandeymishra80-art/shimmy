@@ -1,3 +1,4 @@
+import { ProceduralTextures } from "./ProceduralTextures.js";
 import { buildDiverseWorld } from "./WorldDecor.js";
 import { buildVehicleModel } from './VehicleModels.js';
 import * as THREE from 'three';
@@ -21,6 +22,7 @@ function seededRand(seed) {
 
 export class MapManager {
   constructor(scene, physicsWorld) {
+    this._procTex = new ProceduralTextures();
     this.scene = scene; this.physicsWorld = physicsWorld;
     this.mapGroup = new THREE.Group(); this.vehicleGroup = new THREE.Group();
     this.scene.add(this.mapGroup); this.scene.add(this.vehicleGroup);
@@ -95,55 +97,25 @@ export class MapManager {
     return tex;
   }
 
-  _getFacadeMaterial(style, isNight) {
-    const key = `${style}_${isNight ? 'n' : 'd'}`;
-    if (this._facadeCache.has(key)) return this._facadeCache.get(key);
-    const palettes = {
-      glass: { base: isNight ? '#172334' : '#505b66', win: isNight ? ['#f5d28b', '#b8d8f8', '#dce9f7'] : ['#e0f2fe', '#93c5fd'], cols: 8, rows: 12 },
-      slate: { base: isNight ? '#1e2736' : '#6c7680', win: isNight ? ['#e6ecf5', '#f5c97a'] : ['#dbeafe', '#f8fafc'], cols: 8, rows: 10 },
-      brick: { base: isNight ? '#3b2422' : '#855140', win: isNight ? ['#fde68a', '#f59e0b'] : ['#e2e8f0', '#cbd5e1'], cols: 6, rows: 8 },
-      neon:  { base: '#120d26', win: ['#e879f9', '#22d3ee', '#f472b6'], cols: 8, rows: 12, strip: '#22d3ee' },
-      pastel:{ base: '#f1f5f9', win: ['#bae6fd', '#38bdf8', '#e0f2fe'], cols: 6, rows: 7 },
-      industrial: { base: '#4a4e54', win: isNight ? ['#f59e0b', '#e2e8f0'] : ['#64748b', '#475569'], cols: 6, rows: 4 },
-      barracks:   { base: '#8c7a62', win: ['#334155', '#475569'], cols: 5, rows: 3 },
-      chalet:     { base: '#6e523a', win: ['#fde68a', '#fef3c7'], cols: 4, rows: 4 },
-    };
-    const p = palettes[style] || palettes.glass, w = 1024, h = 1024;
-    const rand = seededRand(style.charCodeAt(0) * 991 + p.cols * 31 + (isNight ? 7 : 19));
-    const cBase = document.createElement('canvas'); cBase.width = w; cBase.height = h; const bCtx = cBase.getContext('2d');
-    const cEm = document.createElement('canvas'); cEm.width = w; cEm.height = h; const eCtx = cEm.getContext('2d');
-    const cRough = document.createElement('canvas'); cRough.width = w; cRough.height = h; const rCtx = cRough.getContext('2d');
-    bCtx.fillStyle = p.base; bCtx.fillRect(0, 0, w, h); eCtx.fillStyle = '#000'; eCtx.fillRect(0, 0, w, h); rCtx.fillStyle = '#d8d8d8'; rCtx.fillRect(0, 0, w, h);
-    const cellW = w / p.cols, cellH = h / p.rows;
-    for (let r = 0; r < p.rows; r++) {
-      const floorLit = rand() > 0.56;
-      bCtx.fillStyle = 'rgba(0,0,0,0.30)'; bCtx.fillRect(0, r * cellH, w, 6);
-      for (let c = 0; c < p.cols; c++) {
-        const px = Math.round(c * cellW + Math.max(6, cellW * 0.13)), py = Math.round(r * cellH + Math.max(8, cellH * 0.17));
-        const pw = Math.round(cellW - Math.max(12, cellW * 0.26)), ph = Math.round(cellH - Math.max(16, cellH * 0.34));
-        bCtx.fillStyle = 'rgba(0,0,0,0.52)'; bCtx.fillRect(px - 3, py - 4, pw + 6, ph + 7);
-        bCtx.fillStyle = 'rgba(255,255,255,0.22)'; bCtx.fillRect(px - 4, py + ph + 1, pw + 8, 4);
-        if (rand() < (isNight ? (floorLit ? 0.52 : 0.22) : 0.0)) {
-          const wCol = p.win[Math.floor(rand() * p.win.length)];
-          bCtx.fillStyle = wCol; bCtx.fillRect(px, py, pw, ph); eCtx.save(); eCtx.shadowColor = wCol; eCtx.shadowBlur = isNight ? 18 : 10; eCtx.fillStyle = wCol; eCtx.fillRect(px + 1, py + 1, pw - 2, ph - 2); eCtx.restore();
-        } else {
-          const gg = bCtx.createLinearGradient(px, py, px, py + ph);
-          if (isNight) { gg.addColorStop(0, '#1c2b44'); gg.addColorStop(1, '#070b14'); } else { gg.addColorStop(0, '#85bce8'); gg.addColorStop(1, '#1b3552'); }
-          bCtx.fillStyle = gg; bCtx.fillRect(px, py, pw, ph);
-        }
-        bCtx.fillStyle = 'rgba(0,0,0,0.40)'; bCtx.fillRect(px, py, pw, 5);
-        rCtx.fillStyle = '#202020'; rCtx.fillRect(px, py, pw, ph);
-      }
-    }
-    if (p.strip && isNight) { bCtx.fillStyle = p.strip; bCtx.fillRect(0, 0, w, 14); eCtx.fillStyle = p.strip; eCtx.fillRect(0, 0, w, 14); }
-    const baseTex = this._trackTex(new THREE.CanvasTexture(cBase)); baseTex.colorSpace = THREE.SRGBColorSpace; baseTex.anisotropy = 4;
-    const emTex = this._trackTex(new THREE.CanvasTexture(cEm)); emTex.colorSpace = THREE.SRGBColorSpace; emTex.anisotropy = 4;
-    const roughTex = this._trackTex(new THREE.CanvasTexture(cRough));
+  _getFacadeMaterial(style = "office", isNight = false) {
+    const key = "pbr_" + style + "_" + (isNight ? 1 : 0);
+    if (this._matCache && this._matCache[key]) return this._matCache[key];
+    if (!this._matCache) this._matCache = {};
+    const vMap = { neon: "cyber", glass: "glass", brick: "concrete", slate: "office", industrial: "concrete" };
+    const variant = vMap[style] || "office";
+    const seed = style.split("").reduce((a, c) => a + c.charCodeAt(0), 1);
+    const set = this._procTex.getFacadeSet(seed, variant);
     const mat = this._trackMat(new THREE.MeshStandardMaterial({
-      map: baseTex, emissiveMap: emTex, emissive: 0xffffff, emissiveIntensity: isNight ? 1.85 : 0.48,
-      roughnessMap: roughTex, roughness: 1.0, metalness: style === 'glass' ? 0.42 : 0.20,
+      map: set.map,
+      emissiveMap: set.emissiveMap,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: isNight ? 1.15 : 0.42,
+      roughnessMap: set.roughnessMap,
+      roughness: 1.0,
+      metalness: variant === "glass" ? 0.55 : 0.22,
     }));
-    this._facadeCache.set(key, mat); return mat;
+    this._matCache[key] = mat;
+    return mat;
   }
 
   _addBox(cfg) {
